@@ -29,7 +29,7 @@ test('cert dates are marked 🏅 on the calendar, in the day list, and have no e
   a.run('renderCalendar()');
   const screen = a.el('calendarContent').innerHTML;
   assert.match(screen, /🏅 전기기사 필기시험/);
-  const from = screen.indexOf('📍 2026-05-16 일정');
+  const from = screen.indexOf('📍 5월 16일 (토) 일정');
   const list = screen.slice(from, screen.indexOf('<div class="card">', from)); // only the day-list card
   assert.match(list, /🏅 전기기사 필기시험/);
   assert.match(list, /조회한 자격증 일정/);
