@@ -2594,6 +2594,8 @@ function renderCalendar(){
 function renderCalendarNow(){
   const c=document.getElementById('calendarContent');
   const today=koreaToday();
+  // 자정을 넘겨 열어 둔 화면: 사용자가 날짜를 직접 고르지 않았다면(마지막 오늘 그대로면) 새 오늘로 옮긴다.
+  if(plannerRenderedToday&&plannerRenderedToday!==today&&plannerSelected===plannerRenderedToday)plannerSelected=today;
   plannerRenderedToday=today;
   if(!LifeLogic.validDate(plannerSelected))plannerSelected=today;
   const startOfWeek=LifeLogic.weekStart;
