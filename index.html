@@ -1473,12 +1473,25 @@ function homeTodayHTML(){
   const habitRows=habits.map(h=>{const on=Array.isArray(h.checks)&&h.checks.includes(today);return `<label class="check"><input type="checkbox" ${on?'checked':''} data-id="${esc(h.id)}" onchange="homeToggleHabit(this.dataset.id)"><span><strong class="${on?'done-text':''}">🌱 ${esc(h.name)}</strong></span></label>`;}).join('');
   return `<div class="card home-today"><h3>✅ 오늘 할 일 <span class="meta">${done}/${total}</span></h3>${entryRows}${habitRows}<button class="btn ghost" onclick="go('calendar')">일정·습관 전체 보기</button></div>`;
 }
+/* A check box is drawn again after it is ticked, so the one the keyboard was on disappears. Redraw, then give the focus
+   back to the new copy of the same box (found by its onchange text, which holds its id or number). */
+function redrawKeepingFocus(draw){
+  let key=null;
+  try{const a=document.activeElement;key=a&&typeof a.getAttribute==='function'?a.getAttribute('onchange'):null;}catch(e){}
+  draw();
+  if(!key)return;
+  try{
+    const root=document.querySelector('.screen.active')||document;
+    const again=[...root.querySelectorAll('input[type="checkbox"]')].find(x=>x.getAttribute('onchange')===key);
+    if(again&&typeof again.focus==='function')again.focus({preventScroll:true});
+  }catch(e){}
+}
 function homeToggleEntry(id){
   const e=plannerEntries().find(x=>x.id===id);if(!e)return;
-  LifeLogic.toggleDone(e,koreaToday());persistState();renderHome();
+  LifeLogic.toggleDone(e,koreaToday());persistState();redrawKeepingFocus(renderHome);
 }
 function homeToggleHabit(id){
-  if(habitSetCheck(id,koreaToday())){persistState();renderHome();}
+  if(habitSetCheck(id,koreaToday())){persistState();redrawKeepingFocus(renderHome);}
 }
 /* With several goals: the progress of each goal (inside the details block of the home screen). */
 function goalProgressListHTML(){
@@ -1620,7 +1633,7 @@ async function taskReset(){
 async function toggleTask(i){
   state.completedTasks[i]=!state.completedTasks[i];
   persistState();
-  renderTasks();
+  redrawKeepingFocus(renderTasks);
 }
 function koreaToday(){return LifeLogic.koreaDate(Date.now());}
 /* The date the current screen was drawn for. An installed app is often resumed, not reopened, so when it
@@ -1829,7 +1842,7 @@ function plannerSearchOpen(kind,date){
 function plannerSearchHTML(){
   return `<div class="planner-search"><input id="plannerSearch" type="search" placeholder="🔍 일정·공고 검색 (예: 치과)" maxlength="60" value="${esc(plannerSearchQuery)}" oninput="plannerSearchRun(this.value)" aria-label="일정 검색"><div id="plannerSearchResults">${plannerSearchResultsHTML()}</div></div>`;
 }
-function plannerToggle(id,date){const e=plannerEntries().find(x=>x.id===id);if(!e)return;LifeLogic.toggleDone(e,date||plannerSelected);persistState();renderCalendar();}
+function plannerToggle(id,date){const e=plannerEntries().find(x=>x.id===id);if(!e)return;LifeLogic.toggleDone(e,date||plannerSelected);persistState();redrawKeepingFocus(renderCalendar);}
 /* One-line add on the Today tab: title only, saved for today with default time/priority.
    Same rules as plannerSave (title 1-120 characters, id from newId). */
 function plannerQuickAdd(){
@@ -2352,7 +2365,7 @@ function habitSetCheck(id,date){
 function habitToggle(id,date){
   date=date||koreaToday(); // read when tapped, not when the screen was drawn
   if(!habitSetCheck(id,date))return;
-  persistState();habitRefreshPanels();
+  persistState();redrawKeepingFocus(habitRefreshPanels);
 }
 /* A habit check only changes the habit card and the stats numbers, so redraw just those two panels, not the 42-cell calendar. */
 function habitRefreshPanels(){
