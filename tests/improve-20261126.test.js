@@ -29,3 +29,23 @@ test('a day the user picked by hand is kept after midnight',()=>{
   a.run('renderCalendar()');
   assert.equal(a.run('plannerSelected'),'2026-05-20');
 });
+
+const L=require('../logic.js');
+
+test('records that share an id get new ids, the first one keeps its id (#592)',()=>{
+  const raw={schemaVersion:2,
+    habits:[{id:'h1',name:'운동',checks:[]},{id:'h1',name:'독서',checks:[]},{name:'물 마시기',checks:[]}],
+    plannerEntries:[{id:'p1',title:'가',date:'2026-05-10'},{id:'p1',title:'나',date:'2026-05-11'}]};
+  const out=L.sanitizeState(L.migrateState(raw)).state;
+  assert.equal(out.habits.length,3,'nothing is dropped');
+  assert.equal(out.habits[0].id,'h1');
+  const habitIds=out.habits.map(h=>h.id);
+  assert.equal(new Set(habitIds).size,3,'every habit has its own id');
+  const plannerIds=out.plannerEntries.map(e=>e.id);
+  assert.equal(plannerIds[0],'p1');
+  assert.equal(new Set(plannerIds).size,2);
+  assert.ok(out.habits.every(h=>L.sanitizeState({habits:[h]}).state.habits.length===1),'the new ids pass the saved-data check');
+  // data that is already fine is not changed
+  const fine={schemaVersion:2,habits:[{id:'a',name:'x',checks:[]},{id:'b',name:'y',checks:[]}]};
+  assert.deepEqual(L.migrateState(fine).habits.map(h=>h.id),['a','b']);
+});

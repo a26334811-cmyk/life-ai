@@ -268,11 +268,18 @@
       out.watchCompanies = out.watchCompanies.map(item =>
         typeof item === 'string' ? { id: newRecordId(), name: item.trim(), url: '' } : item);
     }
-    // records without an id are shown but cannot be checked, edited or deleted: give them one instead of dropping them
+    // records without an id (or sharing an id with an earlier record) are shown but a tap finds the wrong one or none:
+    // give them a new id instead of dropping them. The first record keeps its id.
     for (const key of ['habits', 'plannerEntries', 'watchCompanies']) {
       if (!Array.isArray(out[key])) continue;
-      out[key] = out[key].map(item =>
-        isPlain(item) && (item.id === undefined || item.id === null || item.id === '') ? Object.assign({}, item, { id: newRecordId() }) : item);
+      const seen = new Set();
+      out[key] = out[key].map(item => {
+        if (!isPlain(item)) return item;
+        const missing = item.id === undefined || item.id === null || item.id === '';
+        if (missing || seen.has(item.id)) item = Object.assign({}, item, { id: newRecordId() });
+        seen.add(item.id);
+        return item;
+      });
     }
     // an old or hand-edited file may list a favourite certificate as plain text: keep it as a named item without a code
     if (Array.isArray(out.favoriteCerts)) {
