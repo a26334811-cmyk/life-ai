@@ -60,6 +60,32 @@ test('sound mode with a sound context that is still suspended also falls back',(
   assert.equal(t.audio.log.started,0);assert.equal(t.vibrations.length,1);assert.deepEqual(t.flashes,['focus-flash']);
 });
 
+/* #610 */
+test('sound device is put to sleep after the tone, on pause and on reset, and not while a timer runs',async()=>{
+  const t=build('sound',{running:false});
+  let tone;
+  let suspends=0;
+  t.a.run('focusPrimeSound()');
+  const ctx=t.audio.log.instances[0];
+  ctx.suspend=()=>{suspends++;ctx.state='suspended';return Promise.resolve();};
+  ctx.createOscillator=()=>(tone={frequency:{},connect:g=>g,start(){},stop(){}});
+  // pause: the device sleeps
+  t.a.run('focusStartPause()');
+  assert.equal(suspends,0,'not while running');
+  t.a.run('focusStartPause()');
+  assert.equal(suspends,1,'pause puts it to sleep');
+  // start again, finish: the tone plays, then the device sleeps when the tone ends
+  t.a.run('focusPrimeSound()');t.a.run('focusStartPause()');
+  finish(t.a);
+  assert.equal(typeof tone.onended,'function','tone end is watched');
+  tone.onended();
+  assert.equal(suspends,2,'sleeps after the tone');
+  // a new timer already running when an old tone ends must not lose its sound device
+  t.a.run('focusPrimeSound()');t.a.run('focusStartPause()');
+  tone.onended();
+  assert.equal(suspends,2,'running timer keeps the device awake');
+});
+
 test('flash mode only flashes, silent mode does nothing',()=>{
   const f=build('flash');finish(f.a);
   assert.deepEqual(f.flashes,['focus-flash']);assert.equal(f.vibrations.length,0);assert.equal(f.audio.log.started,0);

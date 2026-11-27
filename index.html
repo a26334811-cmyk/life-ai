@@ -2018,7 +2018,7 @@ function focusStartPause(){
   if(focusBreakActive())focusBreakStop();
   if(focusRunning){
     focusTick();
-    if(focusRunning){focusStopTimer();focusSaveRun();}
+    if(focusRunning){focusStopTimer();focusSaveRun();focusSleepSound();}
   }else{
     if(focusRemaining<=0)focusRemaining=Number(focusSettings().minutes)*60;
     focusDoneMinutes=0;
@@ -2054,6 +2054,7 @@ async function focusReset(){
     }else if(!await uiConfirm('진행 중인 집중 시간을 초기화할까요? 완료되지 않은 시간은 기록되지 않아요.',{title:'타이머 초기화',ok:'초기화'}))return;
   }
   focusStopTimer();
+  focusSleepSound();
   focusDoneMinutes=0;
   focusRemaining=Number(focusSettings().minutes)*60;
   delete state.focusRun;persistState();focusUpdateUI();
@@ -2105,6 +2106,13 @@ function focusPrimeOnFirstTap(){
   const prime=()=>{if(!focusTapPrimeWaiting)return;focusTapPrimeWaiting=false;focusPrimeSound();};
   ['pointerdown','touchend','keydown'].forEach(type=>document.addEventListener(type,prime,{once:true,capture:true}));
 }
+/* Puts the sound device to sleep when no timer is running, so the phone can save power. The next start wakes it again. */
+function focusSleepSound(){
+  try{
+    const ctx=focusAudioContext;
+    if(ctx&&!focusRunning&&ctx.state==='running'&&typeof ctx.suspend==='function')ctx.suspend().catch(()=>{});
+  }catch(e){}
+}
 function focusNotify(){
   const mode=focusSettings().alarm;
   focusShowNotification();
@@ -2122,6 +2130,7 @@ function focusNotify(){
         gain.gain.exponentialRampToValueAtTime(.18,ctx.currentTime+.03);
         gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.7);
         oscillator.connect(gain).connect(ctx.destination);
+        oscillator.onended=focusSleepSound;
         oscillator.start();oscillator.stop(ctx.currentTime+.72);
         played=true;
       }
