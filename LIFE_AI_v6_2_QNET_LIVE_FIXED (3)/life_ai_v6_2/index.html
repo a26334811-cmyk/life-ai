@@ -3612,7 +3612,9 @@ function initCertSearch(){
     document.getElementById('certSearchMatches').innerHTML='';
     return;
   }
-  if(input.value) searchCertNames();
+  // A certificate was already picked here but nothing is known yet (lookup failed or still running): keep the screen as it is, with its retry button.
+  // Typing in the box clears the choice (searchCertNames runs from oninput).
+  if(input.value&&!input.dataset.code) searchCertNames();
 }
 const SLOW_CONNECTION_MESSAGE='연결이 느려요. 다시 시도해 주세요.';
 // Gives up after 15 seconds; a manual cancel (the optional signal) still works and is told apart by its AbortError name.

@@ -53,6 +53,43 @@ test('switching the alarm to sound while a timer runs prepares the sound right a
   assert.equal(t.log.started, 1);
 });
 
+/* #611 coming back to the exam-schedule screen keeps the chosen certificate and does not ask the server again */
+const flush = () => new Promise(r => setImmediate(r));
+function certApp(fetchImpl) {
+  const urls = [];
+  const a = createApp(JSON.stringify({ mainGoal: '전기기사 준비', goalType: 'cert', parsedGoal: { raw: '전기기사 준비', type: 'cert', subject: '전기기사' } }),
+    { fetch: async url => { urls.push(url); return fetchImpl(url); } });
+  a.el('certYear').options = [];
+  return { a, urls };
+}
+test('coming back to the cert screen after a failed schedule lookup keeps the chosen cert and sends nothing', async () => {
+  const t = certApp(() => { throw new TypeError('Failed to fetch'); });
+  t.a.run('initCertSearch()');
+  t.a.advance(400); await flush();
+  const before = t.urls.length;
+  t.a.run("chooseCert({dataset:{name:'전기기사',code:'1150'}})");
+  await flush();
+  assert.equal(t.urls.length, before + 1, 'the schedule lookup asked once');
+  assert.match(t.a.el('liveCertStatus').innerHTML, /불러오지 못했어요/);
+  t.a.run('initCertSearch()');       // leave and come back
+  t.a.advance(400); await flush();
+  assert.equal(t.urls.length, before + 1, 'no new request');
+  assert.equal(t.a.el('certSearchInput').dataset.code, '1150', 'the chosen cert stays');
+  assert.match(t.a.el('liveCertStatus').innerHTML, /불러오지 못했어요/, 'the screen is left as it was');
+});
+test('typing in the cert search box still clears the chosen cert and searches again', async () => {
+  const t = certApp(url => ({ ok: true, json: async () => ({ items: [{ name: '전기기능사', code: '1160' }] }) }));
+  t.a.run('initCertSearch()');
+  t.a.advance(400); await flush();
+  t.a.el('certSearchInput').value = '전기기사'; t.a.el('certSearchInput').dataset.code = '1150';
+  const before = t.urls.length;
+  t.a.el('certSearchInput').value = '전기기능';   // the user edits the text
+  t.a.run('searchCertNames()');
+  assert.equal(t.a.el('certSearchInput').dataset.code, '', 'the choice is cleared');
+  t.a.advance(400); await flush();
+  assert.equal(t.urls.length, before + 1, 'a new search was sent');
+});
+
 test('if no touch ever happens the sound alarm still falls back to vibration', () => {
   const t = soundApp('sound');
   finishTimer(t.a);
