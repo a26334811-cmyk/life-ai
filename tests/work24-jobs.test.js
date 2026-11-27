@@ -112,6 +112,26 @@ test('drops items with an empty title before applying the 10-item limit',async()
   assert.ok(items.every(x=>x.title&&x.wantedAuthNo!=='EMPTY'&&x.wantedAuthNo!=='BLANK'));
   assert.equal(items[0].wantedAuthNo,'K1');
 });
+test('an unknown XML (no job list, no total) is a failure, not "0 results"',async()=>{
+  const result=await setup('<maintenance><notice>점검 중</notice></maintenance>')({queryStringParameters:{keyword:'정비'}});
+  assert.equal(result.statusCode,502);
+  const body=JSON.parse(result.body);
+  assert.equal(body.message,'지금은 고용24에서 공고를 가져오지 못했어요. 잠시 뒤 다시 시도하거나 고용24 사이트에서 확인해 주세요.');
+  assert.match(body.detail,/응답을 읽지 못했어요/);
+  assert.equal((await setup('')({queryStringParameters:{keyword:'정비'}})).statusCode,502,'an empty body is also a failure');
+});
+test('a <message> error from the server is a failure with the short screen message',async()=>{
+  const result=await setup('<result><message>SERVICE ERROR</message></result>')({queryStringParameters:{keyword:'정비'}});
+  assert.equal(result.statusCode,502);
+  assert.match(JSON.parse(result.body).detail,/고용24: SERVICE ERROR/);
+  assert.ok(!/SERVICE ERROR/.test(JSON.parse(result.body).message),'the screen text does not carry the technical cause');
+});
+test('when the normal link is missing, the mobile link is used instead',async()=>{
+  const handler=setup('<wantedRoot><wanted><title>정비</title><wantedMobileInfoUrl>http://m.work24.go.kr/job?id=7</wantedMobileInfoUrl></wanted><wanted><title>생산</title></wanted></wantedRoot>');
+  const {items}=JSON.parse((await handler({queryStringParameters:{keyword:'정비'}})).body);
+  assert.equal(items[0].url,'https://m.work24.go.kr/job?id=7');
+  assert.equal(items[1].url,'','no link at all stays empty');
+});
 test('http result links are upgraded to https',async()=>{
   const handler=setup('<wantedRoot><wanted><title>정비</title><wantedInfoUrl>http://www.work24.go.kr/wk/a/b/1200/dtlEmpDetail.do?wantedAuthNo=K1</wantedInfoUrl></wanted></wantedRoot>');
   const {items}=JSON.parse((await handler({queryStringParameters:{keyword:'정비'}})).body);
