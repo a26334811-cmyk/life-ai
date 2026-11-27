@@ -53,6 +53,31 @@ test('switching the alarm to sound while a timer runs prepares the sound right a
   assert.equal(t.log.started, 1);
 });
 
+/* #621 no look-behind rule "(?<!" / "(?<=": Safari before 16.4 cannot even read a file that has one */
+const fs = require('node:fs');
+const path = require('node:path');
+test('the files the phone loads at start have no look-behind regular expression', () => {
+  for (const f of ['logic.js', 'sw.js', 'index.html']) {
+    const text = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    assert.doesNotMatch(text, /\(\?<[!=]/, f + ' must not use a look-behind rule');
+  }
+});
+test('deadline reading still works at the edges now that the character before a date is read by hand', () => {
+  const L = require('../logic.js');
+  const read = t => { const r = L.extractDeadline(t, '2026-11-16'); return r && r.date; };
+  assert.equal(read('26.11.30 마감'), '2026-11-30', 'date at the very start of the text');
+  assert.equal(read('11.30 마감까지'), '2026-11-30', 'short date at the very start');
+  assert.equal(read('마감 11.30까지'), '2026-11-30');
+  assert.equal(read('접수 26.11.20-26.11.30 마감'), '2026-11-30', 'a hyphen before is allowed');
+  assert.equal(read('\n마감:26.11.30'), '2026-11-30', 'after a newline / colon');
+  assert.equal(read('학점 3.5 이상'), null, 'a number like 3.5 with no clue is not a date');
+  assert.equal(read('마감 1.26.11.30'), null, 'a dot right before rules it out');
+  assert.equal(read('마감 1226.11.30'), null, 'a digit right before rules it out');
+  const r = L.extractDeadline('지원 접수 마감 26.11.30(월) 18:00', '2026-11-16');
+  assert.equal(r.time, '18:00');
+  assert.equal(r.snippet && r.snippet.includes('26.11.30'), true, 'the found position is still the date itself');
+});
+
 /* #611 coming back to the exam-schedule screen keeps the chosen certificate and does not ask the server again */
 const flush = () => new Promise(r => setImmediate(r));
 function certApp(fetchImpl) {
