@@ -3039,7 +3039,7 @@ function goalTypeName(type){return Object.hasOwn(GOAL_TYPE_NAMES,type)?GOAL_TYPE
 function renderMy(){
   const c=document.getElementById('myContent');
   c.innerHTML=`
-    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p></div>
+    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p><p class="meta" id="myServerNotice">자격증 화면을 열거나 공고 조회·링크 읽기를 쓸 때만, 목표에서 뽑은 검색어나 붙여넣은 링크가 서버를 거쳐 고용24·Q-Net·해당 사이트로 보내져요. 이 앱은 그 내용을 따로 저장하지 않아요.</p></div>
     <h3 class="section-title">현재 목표</h3>
     <div class="card"><strong>🎯 ${esc(state.mainGoal || '아직 목표 없음')}</strong></div>
     <h3 class="section-title">저장된 정보</h3>
