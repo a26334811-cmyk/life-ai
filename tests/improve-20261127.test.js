@@ -53,6 +53,38 @@ test('switching the alarm to sound while a timer runs prepares the sound right a
   assert.equal(t.log.started, 1);
 });
 
+/* #645 home shows the nearest deadlines of postings not applied to yet */
+test('home lists the two nearest upcoming deadlines of 관심·준비 중 postings as "회사 · 공고명 · D-n"', () => {
+  const post = (id, company, title, deadline, stage) => ({ id, company, title, deadline, stage, tasks: [false, false, false, false] });
+  const a = createApp(JSON.stringify({ mainGoal: '취업', goalType: 'job', jobPostings: [
+    post('p1', '먼회사', '먼공고', '2026-05-30', '관심'),
+    post('p2', '가까운회사', '가까운공고', '2026-05-13', '관심'),
+    post('p3', '내일회사', '내일공고', '2026-05-11', '준비 중'),
+    post('p4', '지원한회사', '지원공고', '2026-05-11', '지원 완료'),
+    post('p5', '지난회사', '지난공고', '2026-05-01', '관심'),
+    post('p6', '마감미정', '미정공고', '', '관심')
+  ] }));
+  a.run('renderHome()');
+  const html = a.el('homeContent').innerHTML;
+  assert.match(html, /내일회사 · 내일공고 · D-1/);
+  assert.match(html, /가까운회사 · 가까운공고 · D-3/);
+  assert.doesNotMatch(html, /먼회사/, 'only the two nearest');
+  assert.doesNotMatch(html, /지원한회사/, 'already applied is not listed');
+  assert.doesNotMatch(html, /지난회사/, 'a deadline that has passed is not listed');
+  assert.ok(html.indexOf('내일회사') < html.indexOf('가까운회사'), 'nearest first');
+  assert.match(html, /저장한 공고 6건/);
+});
+test('home shows no deadline lines when there is nothing to list, and escapes the text', () => {
+  const none = createApp(JSON.stringify({ mainGoal: '취업', goalType: 'job', jobPostings: [] }));
+  none.run('renderHome()');
+  assert.doesNotMatch(none.el('homeContent').innerHTML, /⏰ /);
+  const xss = createApp(JSON.stringify({ mainGoal: '취업', goalType: 'job', jobPostings: [{ id: 'x', company: '<b>회사</b>', title: 't', deadline: '2026-05-10', stage: '관심', tasks: [false, false, false, false] }] }));
+  xss.run('renderHome()');
+  const html = xss.el('homeContent').innerHTML;
+  assert.match(html, /&lt;b&gt;회사&lt;\/b&gt; · t · 오늘 마감/);
+  assert.doesNotMatch(html, /<b>회사<\/b>/);
+});
+
 /* #621 no look-behind rule "(?<!" / "(?<=": Safari before 16.4 cannot even read a file that has one */
 const fs = require('node:fs');
 const path = require('node:path');
