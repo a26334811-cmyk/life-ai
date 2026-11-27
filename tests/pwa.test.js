@@ -349,3 +349,31 @@ test('service worker stays alive until a fetched file is stored for offline use'
   assert.ok(waited.length>=2,'the saving is handed to waitUntil, not left running on its own');
   assert.equal(sw.cache.get('https://app.example/index.html').text,'fresh');
 });
+
+/* #614 */
+test('service worker does not save a Wi-Fi login page or a redirected answer in place of an app file',async()=>{
+  const sw=loadWorker();
+  const stored=[];
+  sw.context.caches.open=async()=>({put:async(req)=>{stored.push(req.url);}});
+  const answer=(type,extra={})=>Object.assign({ok:true,type:'basic',headers:{get:name=>name==='content-type'?type:null},clone(){return this;}},extra);
+  const call=async(url,response)=>{
+    sw.context.fetch=async()=>response;
+    let p;sw.handlers.fetch({request:{method:'GET',url,mode:'cors'},waitUntil:()=>{},respondWith:x=>{p=x;}});
+    const got=await p;await new Promise(r=>setImmediate(r));return got;
+  };
+  const login=answer('text/html; charset=utf-8');
+  assert.equal(await call('https://app.example/logic.js',login),login,'the answer is still handed to the page');
+  assert.deepEqual(stored,[],'a login page is not saved as logic.js');
+  await call('https://app.example/manifest.json',login);
+  await call('https://app.example/icons/icon-192.png',login);
+  assert.deepEqual(stored,[]);
+  await call('https://app.example/index.html',answer('text/html; charset=utf-8',{redirected:true}));
+  assert.deepEqual(stored,[],'a redirected answer is not saved');
+  // real files are still saved
+  await call('https://app.example/logic.js',answer('text/javascript; charset=utf-8'));
+  await call('https://app.example/index.html',answer('text/html; charset=utf-8'));
+  await call('https://app.example/',answer('text/html'));
+  await call('https://app.example/manifest.json',answer('application/json'));
+  await call('https://app.example/icons/icon-192.png',answer('image/png'));
+  assert.deepEqual(stored,['https://app.example/logic.js','https://app.example/index.html','https://app.example/','https://app.example/manifest.json','https://app.example/icons/icon-192.png']);
+});

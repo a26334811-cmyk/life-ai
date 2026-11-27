@@ -26,6 +26,22 @@ self.addEventListener('activate', event => {
   );
 });
 
+/* A Wi-Fi login page can answer any address with 200 OK. Such an answer must never replace a saved app file:
+   it must not come through a redirect, and its content type must fit the file asked for (an answer that names
+   no content type at all cannot be judged and is allowed). */
+function fitsRequest(pathname, response) {
+  if (response.redirected) return false;
+  const type = String((response.headers && response.headers.get && response.headers.get('content-type')) || '').toLowerCase();
+  if (!type) return true;
+  const ext = (pathname.match(/\.([a-z0-9]+)$/i) || [])[1];
+  const name = ext ? ext.toLowerCase() : 'html';
+  if (name === 'html' || name === 'htm') return type.includes('text/html');
+  if (name === 'js' || name === 'mjs') return type.includes('javascript');
+  if (name === 'json') return type.includes('json');
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'ico', 'svg'].includes(name)) return type.startsWith('image/');
+  return true;
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -35,7 +51,7 @@ self.addEventListener('fetch', event => {
   // saved copy right away and let the download finish in the background so the next open has the newest files.
   const network = fetch(request).then(response => {
     /* Addresses with a query (e.g. a shared job link: index.html?title=..&url=..) are never stored. */
-    if (response && response.ok && response.type === 'basic' && !url.search) {
+    if (response && response.ok && response.type === 'basic' && !url.search && fitsRequest(url.pathname, response)) {
       const copy = response.clone();
       // waitUntil keeps the worker alive until the copy is really stored (it may otherwise be stopped half-way)
       event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {}));
