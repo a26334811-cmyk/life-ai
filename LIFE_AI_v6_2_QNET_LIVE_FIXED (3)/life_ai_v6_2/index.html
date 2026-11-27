@@ -2070,6 +2070,7 @@ async function focusChangeMinutes(value){
 }
 function focusChangeAlarm(value){
   focusSettings().alarm=value;persistState();
+  if(value==='sound'){focusPrimeSound();focusPrimeOnFirstTap();}
   const note=document.getElementById('focusAlarmNote');
   if(note)note.textContent=focusAlarmDescription();
 }
@@ -2087,6 +2088,15 @@ function focusPrimeSound(){
     focusAudioContext=focusAudioContext||new AudioCtx();
     if(focusAudioContext.state==='suspended')focusAudioContext.resume().catch(()=>{});
   }catch(e){}
+}
+/* A reopened timer has no sound ready. The first touch on the screen prepares it once, so the end of the timer can still ring. */
+let focusTapPrimeWaiting=false;
+function focusPrimeOnFirstTap(){
+  if(focusTapPrimeWaiting||typeof document.addEventListener!=='function')return;
+  if(focusAudioContext&&focusAudioContext.state==='running')return;
+  focusTapPrimeWaiting=true;
+  const prime=()=>{if(!focusTapPrimeWaiting)return;focusTapPrimeWaiting=false;focusPrimeSound();};
+  ['pointerdown','touchend','keydown'].forEach(type=>document.addEventListener(type,prime,{once:true,capture:true}));
 }
 function focusNotify(){
   const mode=focusSettings().alarm;
@@ -2194,6 +2204,7 @@ function focusRestore(){
     focusRemaining=resumed.remaining;focusDeadline=resumed.deadline;focusRunning=true;
     focusScheduleTick();
     focusWakeAcquire();
+    if(focusSettings().alarm==='sound')focusPrimeOnFirstTap();
   }else{
     delete state.focusRun;
     focusRemaining=Number(focusSettings().minutes)*60;
