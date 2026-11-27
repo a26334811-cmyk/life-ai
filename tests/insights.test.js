@@ -112,6 +112,55 @@ test('records without a date or without checks do not break the numbers',()=>{
   assert.equal(x.today,25);assert.equal(x.week,25);
 });
 
+/* #618: the end-of-year month, the colour of each calendar cell, dates after today and before a habit was made */
+const levels=html=>Object.fromEntries([...html.matchAll(/class="insights-day (\w+)[^"]*" aria-label="(\d{4}-\d{2}-\d{2}) 집중/g)].map(m=>[m[2],m[1]]));
+
+test('monthly report for December 2026: 31 cells, cell colours, nothing after today or outside the month',()=>{
+  const dec=[
+    {date:'2026-12-01',minutes:20,category:'study'},   // 20/80 = .25 -> medium
+    {date:'2026-12-05',minutes:10,category:'study'},   // 10/80 = .125 -> low
+    {date:'2026-12-10',minutes:40,category:'study'},   // 40/80 = .5 -> high
+    {date:'2026-12-15',minutes:80,category:'study'},   // the biggest day -> max
+    {date:'2026-12-16',minutes:100,category:'study'},  // after today: not counted, not the biggest
+    {date:'2027-01-01',minutes:50,category:'study'},   // next month
+    {date:'2026-11-30',minutes:70,category:'study'}    // last month
+  ];
+  const a=setup('2026-12-15',{period:'month',history:dec,habits:[
+    {id:'h',name:'독서',createdAt:'2026-12-10',checks:['2026-12-05','2026-12-10','2026-12-12','2026-12-16']}
+  ]});
+  const r=report(a);
+  assert.equal(r.period,'12-01 ~ 12-31');
+  assert.equal(r.dayButtons,31);
+  assert.equal(r.focus,150);                                  // 20 + 10 + 40 + 80
+  assert.equal(r.active,5);                                   // 12-01, 12-05, 12-10, 12-12 (habit only), 12-15
+  assert.equal(r.basis,'2/6');assert.equal(r.rate,'33%');     // possible 12-10..12-15 = 6; done 12-10 and 12-12 (12-05 is before the habit, 12-16 is after today)
+  const l=levels(r.html);
+  assert.equal(Object.keys(l).length,31);
+  assert.equal(l['2026-12-01'],'medium');assert.equal(l['2026-12-05'],'low');assert.equal(l['2026-12-10'],'high');assert.equal(l['2026-12-15'],'max');
+  assert.equal(l['2026-12-02'],'none');
+  assert.equal(l['2026-12-16'],'future');assert.equal(l['2026-12-31'],'future');
+  assert.equal((r.html.match(/aria-hidden="true"/g)||[]).length,2,'Dec 1 2026 is a Tuesday: two blanks before it');
+});
+
+test('a week that crosses New Year runs 12-27 ~ 01-02 and ignores days after today',()=>{
+  const r=report(setup('2026-12-31',{
+    history:[{date:'2026-12-26',minutes:60,category:'study'},{date:'2026-12-27',minutes:30,category:'study'},{date:'2026-12-31',minutes:25,category:'study'},{date:'2027-01-01',minutes:99,category:'study'}],
+    habits:[{id:'h',name:'독서',createdAt:'2026-12-30',checks:['2026-12-30','2026-12-31','2027-01-01']}]
+  }));
+  assert.equal(r.period,'12-27 ~ 01-02');
+  assert.equal(r.focus,55);assert.equal(r.active,3);          // 12-27, 12-30 (habit), 12-31
+  assert.deepEqual(r.bars,['일30','월0','화0','수0','목25','금0','토0']);
+  assert.equal(r.basis,'2/2');assert.equal(r.rate,'100%');
+});
+
+test('January 1: the monthly report starts a new year and does not count December',()=>{
+  const r=report(setup('2027-01-01',{period:'month',history:[{date:'2026-12-31',minutes:50,category:'study'},{date:'2027-01-01',minutes:15,category:'study'}]}));
+  assert.equal(r.period,'01-01 ~ 01-31');assert.equal(r.dayButtons,31);
+  assert.equal(r.focus,15);assert.equal(r.active,1);
+  const l=levels(r.html);
+  assert.equal(l['2027-01-01'],'max');assert.equal(l['2027-01-02'],'future');
+});
+
 test('the Korean date decides the day: 01:00 on Dec 1 in Korea is still Nov 30 in UTC',()=>{
   const a=setup('2026-12-01',{history,nowMs:Date.parse('2026-11-30T16:00:00Z')});
   assert.equal(a.run('koreaToday()'),'2026-12-01');
