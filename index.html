@@ -633,7 +633,7 @@ h3{font-size:16px;line-height:1.4}
 
   <section id="opportunities" class="screen">
     <div class="topbar"><h2 style="margin:0">✨ 기회</h2></div>
-    <p class="muted">현재 프로토타입에서는 예시 데이터로 추천 흐름을 테스트해요.</p>
+    <p class="muted">내 목표와 저장한 공고를 바탕으로 기회를 모아 보여 드려요.</p>
     <div class="pillbar"><button class="pill active" data-filter="all" onclick="filterOpportunities('all')">전체</button><button class="pill" data-filter="job" onclick="filterOpportunities('job')">취업</button><button class="pill" data-filter="policy" onclick="filterOpportunities('policy')">정책</button><button class="pill" data-filter="cert" onclick="filterOpportunities('cert')">자격증</button></div>
     <h3 class="section-title">맞춤 추천</h3>
     <button class="btn primary" onclick="go('jobHub')">💼 관심 회사·공고 관리</button><div id="opportunityFeed"></div>
@@ -1391,7 +1391,7 @@ function currentAction(){
   }
   if(state.goalType==='cert') return {title:'다음 시험 일정을 먼저 확인해보세요', desc:'접수일과 시험일을 알면 준비 계획을 바로 만들 수 있어요.', cta:'자격증 기회 보기'};
   if(state.goalType==='policy') return {title:'내가 받을 수 있는 지원부터 확인해보세요', desc:'현재 정보로 확인하고, 부족한 조건만 추가로 물어볼게요.', cta:'지원 조건 보기'};
-  return {title:'이 목표를 조금 더 구체화해볼게요', desc:'아직 목표 유형을 확실히 판단하지 못했어요. 프로토타입에서는 일반 실행 단계로 정리해볼게요.', cta:'구조 보기'};
+  return {title:'이 목표를 조금 더 구체화해볼게요', desc:'목표를 작은 행동 5단계로 나눠 두었어요. 하나씩 체크해 보세요.', cta:'단계 보기'};
 }
 
 function renderHome(){
