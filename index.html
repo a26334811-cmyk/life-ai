@@ -2009,7 +2009,8 @@ function focusTick(){
     focusRemaining=Number(focusSettings().minutes)*60;
     delete state.focusRun;
     focusDoneMinutes=finished.minutes;
-    focusRecordCompletion(finished);focusNotify();toast('집중 시간이 끝났어요!');
+    const trimmed=focusRecordCompletion(finished,true);focusNotify();
+    toast('집중 시간이 끝났어요!'+(trimmed?' ('+FOCUS_TRIMMED_NOTE+')':''),trimmed?6000:undefined);
     focusUpdateUI();
     focusAskAfterFinish();
   }
@@ -2146,17 +2147,22 @@ function focusHistory(){
   if(!Array.isArray(state.focusHistory))state.focusHistory=[];
   return state.focusHistory;
 }
-function focusRecordCompletion(done){
+const FOCUS_TRIMMED_NOTE='오래된 기록 일부를 정리했어요. 백업을 권해요.';
+/* Returns true when old records were dropped. quiet: the caller shows that in its own message, so no separate toast
+   (a second toast would be painted over at once by the "focus finished" one). */
+function focusRecordCompletion(done,quiet){
   const minutes=Number(done?.minutes||focusSettings().minutes);
   const category=done?.category||focusSettings().category;
   const completedAt=done?.completedAt||new Date().toISOString();
   // The same finished session can be seen by two open tabs; record it only once.
-  if(focusHistory().some(x=>x.completedAt===completedAt))return;
+  if(focusHistory().some(x=>x.completedAt===completedAt))return false;
   focusHistory().unshift({date:done?.date||koreaToday(),minutes,category,completedAt});
   const limit=LifeLogic.FOCUS_HISTORY_LIMIT;
+  let trimmed=false;
   if(state.focusHistory.length>limit){
     state.focusHistory.length=limit;
-    toast('집중 기록이 '+limit+'개를 넘어 가장 오래된 기록을 정리했어요. 백업을 권해요.',6000);
+    trimmed=true;
+    if(!quiet)toast('집중 기록이 '+limit+'개를 넘어 가장 오래된 기록을 정리했어요. 백업을 권해요.',6000);
   }
   persistState();
   // Do not redraw the whole planner: that would erase a title or habit name the user is typing.
@@ -2168,6 +2174,7 @@ function focusRecordCompletion(done){
     const summary=document.getElementById('focusTodaySummary');
     if(summary){const t=focusTodaySummary();summary.textContent='오늘 집중 '+t.minutes+'분 · 세션 '+t.sessions+'번';}
   }
+  return trimmed;
 }
 function focusChangeCategory(value){
   if(LifeLogic.focusCategoryName(value)!==value)return;
@@ -2225,8 +2232,9 @@ function focusRestore(){
     delete state.focusRun;
     focusRemaining=Number(focusSettings().minutes)*60;
     focusDoneMinutes=resumed.minutes;
-    focusRecordCompletion({minutes:resumed.minutes,category:resumed.category,completedAt:resumed.finishedAt,date:resumed.date});
-    startupNotice=startupNotice||resumed.minutes+'분 집중이 끝났어요. 기록에 저장했어요.';
+    const trimmed=focusRecordCompletion({minutes:resumed.minutes,category:resumed.category,completedAt:resumed.finishedAt,date:resumed.date},true);
+    startupNotice=startupNotice||resumed.minutes+'분 집중이 끝났어요. 기록에 저장했어요.'+(trimmed?' ('+FOCUS_TRIMMED_NOTE+')':'');
+    if(trimmed&&!startupNoticeMs)startupNoticeMs=6000;
   }
   focusUpdateUI();
 }
