@@ -1688,8 +1688,8 @@ test('saved posting cards carry their id so they can be reopened after a redraw'
 
 test('setup text boxes run their "next" action on Enter and show a matching keyboard key',()=>{
   const {html}=require('./helpers/app-harness.js');
-  const expected={nickname:["go('goalChoice')",'next'],companyInput:['selectCompany()','go'],jobInput:["selectJob(this.value||'관심 직무')",'go'],
-    certInput:["quickGoal((this.value||'자격증')+' 준비')",'go'],customGoalInput:['createCustomGoal()','go']};
+  const expected={nickname:["go('goalChoice')",'next'],companyInput:['selectCompany()','go'],jobInput:["selectJob(this.value)",'go'],
+    certInput:["startTypedCertGoal(this.value)",'go'],customGoalInput:['createCustomGoal()','go']};
   for(const [id,[action,hint]] of Object.entries(expected)){
     const tag=html.match(new RegExp('<input id="'+id+'"[^>]*>'))[0];
     assert.ok(tag.includes('enterkeyhint="'+hint+'"'),id+' keyboard hint');
