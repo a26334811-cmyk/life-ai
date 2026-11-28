@@ -428,6 +428,12 @@ test('extractDeadline flags past dates and confidence',()=>{
   assert.match(strong.snippet,/2026-12-05/);
 });
 
+test('extractDeadline marks a short year-less deadline as not confident',()=>{
+  const weak=L.extractDeadline('마감 12월 5일','2026-11-16');
+  assert.equal(weak.date,'2026-12-05');
+  assert.equal(weak.confident,false);
+});
+
 test('firstUrl and parseShareParams read links from shared text',()=>{
   assert.equal(L.firstUrl('보세요 https://example.com/job/1?a=1&b=2. 감사'),'https://example.com/job/1?a=1&b=2');
   assert.equal(L.firstUrl('링크 없음'),'');

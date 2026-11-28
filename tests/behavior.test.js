@@ -1002,6 +1002,20 @@ test('pasting the posting text finds the deadline and the link',()=>{
   assert.equal(none.el('postingDeadline').value,'');
 });
 
+test('a deadline guessed from short pasted text is filled with a "please check" warning, a sure one has none',()=>{
+  const now=Date.parse('2026-11-16T03:00:00Z');
+  const weak=createApp(undefined,{now});
+  weak.el('postingPaste').value='마감 12월 5일';
+  weak.run('fillPostingFromPaste()');
+  assert.equal(weak.el('postingDeadline').value,'2026-12-05');
+  assert.match(status(weak),/마감일은 글에서 추정한 값이라 꼭 확인해 주세요/);
+  const sure=createApp(undefined,{now});
+  sure.el('postingPaste').value='접수기간 2026.11.10(월) ~ 2026.11.30(일) 18:00';
+  sure.run('fillPostingFromPaste()');
+  assert.equal(sure.el('postingDeadline').value,'2026-11-30');
+  assert.doesNotMatch(status(sure),/추정한 값/);
+});
+
 test('a link shared from the phone fills the form but only contacts the server after the button is pressed',async()=>{
   const urls=[];
   const a=createApp(undefined,{now:Date.parse('2026-11-16T03:00:00Z'),search:'?title='+encodeURIComponent('삼천리 시설관리')+'&text='+encodeURIComponent('보세요 https://example.com/job/9'),
