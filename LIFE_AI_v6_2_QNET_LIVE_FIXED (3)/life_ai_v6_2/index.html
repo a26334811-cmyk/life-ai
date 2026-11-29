@@ -227,6 +227,7 @@
 .planner-day.other.selected{background:#e8f1ff}
 .planner-day .dot{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .planner-day .dot-count{display:none;margin-top:3px;font-size:13px;font-weight:700;color:var(--primary)}
+.planner-day .dot-more{display:block;margin-top:3px;font-size:12px;font-weight:700;color:var(--primary)}
 .planner-weekday{text-align:center;font-size:12px;padding:8px 0;color:var(--muted)}
 .planner-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .planner-form label{display:flex;flex-direction:column;gap:5px;font-size:13px}
@@ -288,7 +289,7 @@
 .journal-report p{margin:2px 0 0}
 .planner-day{position:relative}
 .planner-day .journal-mark{position:absolute;top:2px;right:3px;font-size:12px;line-height:1}
-@media(max-width:520px){.planner-item{flex-direction:column}.planner-item-actions{justify-content:flex-start}.planner-day{min-height:57px;padding:5px 2px}.planner-day .dot{display:none}.planner-day .dot-count{display:block}.planner-form{grid-template-columns:1fr}}
+@media(max-width:520px){.planner-item{flex-direction:column}.planner-item-actions{justify-content:flex-start}.planner-day{min-height:57px;padding:5px 2px}.planner-day .dot{display:none}.planner-day .dot-more{display:none}.planner-day .dot-count{display:block}.planner-form{grid-template-columns:1fr}}
 
 .focus-timer{text-align:center;padding:16px 4px}
 .focus-clock{font-size:clamp(42px,10vw,72px);font-weight:850;letter-spacing:-.06em;font-variant-numeric:tabular-nums;margin:12px 0;color:var(--primary)}
@@ -2720,7 +2721,7 @@ function renderCalendarNow(){
       ${plannerView==='day'
         ?`<p class="planner-day-summary">${esc(plannerSelected)} · ${WEEKDAYS_LONG[weekdayOf(plannerSelected)]}의 일정</p>`
         :`<div class="planner-grid">${WEEKDAYS_SHORT.map(d=>`<div class="planner-weekday">${d}</div>`).join('')}
-        ${dates.map(date=>{const dayEvents=plannerForDate(date,byDate.get(date)),otherMonth=plannerView==='month'&&date.slice(0,7)!==plannerSelected.slice(0,7);return `<button type="button" class="planner-day ${date===today?'today':''} ${date===plannerSelected?'selected':''} ${otherMonth?'other':''}" onclick="plannerSelect('${date}',true)" aria-label="${plannerDayLabel(date,dayEvents.length,date===today)}${journalByDay.has(date)?' · 하루 기록 있음':''}${otherMonth?' (다른 달)':''}" aria-pressed="${date===plannerSelected}"><strong>${Number(date.slice(8))}</strong>${journalByDay.has(date)?`<span class="journal-mark" aria-hidden="true">${journalEmoji(journalByDay.get(date))}</span>`:''}${dayEvents.slice(0,2).map(e=>`<span class="dot${e.done?' done':''}"${e.done?' style="opacity:.5;text-decoration:line-through"':''}>${e.origin==='external'?'💼':e.origin==='cert'?'🏅':e.category==='study'?'📚':'•'} ${esc(e.title)}</span>`).join('')}${dayEvents.length?`<span class="dot-count" aria-hidden="true">●${dayEvents.length}</span>`:''}</button>`}).join('')}
+        ${dates.map(date=>{const dayEvents=plannerForDate(date,byDate.get(date)),otherMonth=plannerView==='month'&&date.slice(0,7)!==plannerSelected.slice(0,7);return `<button type="button" class="planner-day ${date===today?'today':''} ${date===plannerSelected?'selected':''} ${otherMonth?'other':''}" onclick="plannerSelect('${date}',true)" aria-label="${plannerDayLabel(date,dayEvents.length,date===today)}${journalByDay.has(date)?' · 하루 기록 있음':''}${otherMonth?' (다른 달)':''}" aria-pressed="${date===plannerSelected}"><strong>${Number(date.slice(8))}</strong>${journalByDay.has(date)?`<span class="journal-mark" aria-hidden="true">${journalEmoji(journalByDay.get(date))}</span>`:''}${dayEvents.slice(0,2).map(e=>`<span class="dot${e.done?' done':''}"${e.done?' style="opacity:.5;text-decoration:line-through"':''}>${e.origin==='external'?'💼':e.origin==='cert'?'🏅':e.category==='study'?'📚':'•'} ${esc(e.title)}</span>`).join('')}${dayEvents.length>2?`<span class="dot-more" aria-hidden="true">+${dayEvents.length-2}</span>`:''}${dayEvents.length?`<span class="dot-count" aria-hidden="true">●${dayEvents.length}</span>`:''}</button>`}).join('')}
         </div>`}
 
     </div>

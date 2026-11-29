@@ -81,3 +81,15 @@ test('calendar cells show an event count and titles are at least 12px',()=>{
   assert.match(mobile,/\.planner-day \.dot-count\{display:block\}/);
   assert.doesNotMatch(html,/\.planner-day \.dot\{font-size:(9|10)px/);
 });
+
+/* #649: titles stop at two, so the rest are shown as "+N" (also on wide screens, where the ●N count is hidden) */
+test('a day with more than two events shows how many more there are',()=>{
+  const mk=(id,date)=>`{id:'${id}',title:'일정${id}',date:'${date}',time:'',category:'personal',repeat:'none',until:'',priority:'normal'}`;
+  const a=createApp();
+  a.run(`state.plannerEntries=[${mk('a1','2026-05-12')},${mk('a2','2026-05-12')},${mk('a3','2026-05-12')},${mk('a4','2026-05-12')},${mk('a5','2026-05-12')},${mk('b1','2026-05-13')},${mk('b2','2026-05-13')}];plannerView='month';plannerSelected='2026-05-12';renderCalendar()`);
+  const h=grid(a);
+  assert.equal((h.match(/class="dot-more"/g)||[]).length,1,'only the day with 5 events has an overflow mark');
+  assert.match(h,/class="dot-more" aria-hidden="true">\+3</);
+  const mobile=html.match(/@media\(max-width:520px\)\{[^\n]*\}/)[0];
+  assert.match(mobile,/\.planner-day \.dot-more\{display:none\}/,'phones already show the ●N count instead');
+});
