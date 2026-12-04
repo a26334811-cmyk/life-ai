@@ -17,6 +17,14 @@ test('#647 interested company card has a button that fills the company name and 
   assert.equal(focused, true);
 });
 
+test('#653 job goal without saved postings asks to save one instead of showing 0 / 0', () => {
+  const a = createApp(JSON.stringify({ mainGoal: '취업', goalType: 'job' }));
+  a.run('renderHome()');
+  const html = a.el('homeContent').innerHTML;
+  assert.match(html, /공고를 저장해 보세요/);
+  assert.doesNotMatch(html, /0 \/ 0단계/);
+});
+
 test('#647 unknown company id does nothing', () => {
   const a = createApp(JSON.stringify({ watchCompanies: [{ id: 'c1', name: '삼천리', url: '' }] }));
   a.run('renderJobHub()');
