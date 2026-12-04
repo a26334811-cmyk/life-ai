@@ -44,6 +44,18 @@ test('#666 a refused backup shows the broken part names in the app message', asy
   assert.ok(a.toasts.some(m => /구조가 올바르지 않아요/.test(m) && /습관 항목에 문제가 있어요/.test(m)), a.toasts.join('|'));
 });
 
+test('#670 "오늘 일정 보기" on the Today tab switches to the calendar tab', () => {
+  const a = createApp(JSON.stringify({}));
+  a.run('renderCalendar()');
+  assert.equal(a.run('plannerActiveTab'), 'today');
+  const html = a.el('calendarContent').innerHTML;
+  const m = html.match(/onclick="([^"]+)">오늘 일정 보기/);
+  assert.ok(m, 'the button exists');
+  a.run(m[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+  assert.equal(a.run('plannerActiveTab'), 'calendar');
+  assert.equal(a.run('plannerSelected'), a.run('koreaToday()'));
+});
+
 test('#647 unknown company id does nothing', () => {
   const a = createApp(JSON.stringify({ watchCompanies: [{ id: 'c1', name: '삼천리', url: '' }] }));
   a.run('renderJobHub()');

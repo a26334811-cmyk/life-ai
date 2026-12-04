@@ -2540,7 +2540,7 @@ function plannerFocusHTML(){
     ${urgent.length?`<strong>먼저 확인할 일정</strong><div class="stack">${urgent.slice(0,5).map(e=>`<p>🔔 ${esc(plannerDateText(e.occursOn))} · ${esc(e.title)}</p>`).join('')}</div>`:'<p class="meta">우선 확인할 마감일이나 높은 우선순위 일정이 없어요.</p>'}
     <strong>7일간 예정된 일정 ${agenda.length}건</strong>
     ${agenda.slice(0,8).map(e=>`<p class="meta">${esc(plannerDateText(e.occursOn))} · ${esc(e.title)}</p>`).join('')}
-    <button class="btn secondary" onclick="plannerSelect(koreaToday())">오늘 일정 보기</button>
+    <button class="btn secondary" onclick="plannerGoToDate(koreaToday())">오늘 일정 보기</button>
   </div>`;
 }
 /* '오늘' 탭에서 아직 안 한 습관을 바로 체크할 수 있게 보여 준다 (체크는 habitToggle 그대로). */
