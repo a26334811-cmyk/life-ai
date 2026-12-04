@@ -25,6 +25,25 @@ test('#653 job goal without saved postings asks to save one instead of showing 0
   assert.doesNotMatch(html, /0 \/ 0단계/);
 });
 
+test('#666 a refused backup names the broken parts', () => {
+  const L = require('../logic.js');
+  const state = { nickname: 'a', mainGoal: 'b', activity: [], completedTasks: [false], habits: [{ name: 1 }], plannerEntries: [{ title: 'x', date: 'nope' }] };
+  const r = L.readBackup(JSON.stringify({ format: 'life-ai-backup', version: 1, exportedAt: '2026-05-10T00:00:00Z', state }));
+  assert.equal(r.ok, false);
+  assert.equal(r.message, '백업 데이터의 구조가 올바르지 않아요.');
+  assert.deepEqual(r.problems.sort(), ['habits', 'plannerEntries']);
+  assert.match(r.detail, /습관, 일정 항목에 문제가 있어요/);
+  assert.equal(L.validateBackupState(state), false);
+});
+
+test('#666 a refused backup shows the broken part names in the app message', async () => {
+  const a = createApp(JSON.stringify({ nickname: 'n' }));
+  const state = { nickname: 'a', mainGoal: 'b', activity: [], completedTasks: [false], habits: [{ name: 1 }] };
+  const text = JSON.stringify({ format: 'life-ai-backup', version: 1, exportedAt: '2026-05-10T00:00:00Z', state });
+  await a.run('importLifeAIBackup')({ files: [{ size: text.length, text: async () => text }], value: 'x' });
+  assert.ok(a.toasts.some(m => /구조가 올바르지 않아요/.test(m) && /습관 항목에 문제가 있어요/.test(m)), a.toasts.join('|'));
+});
+
 test('#647 unknown company id does nothing', () => {
   const a = createApp(JSON.stringify({ watchCompanies: [{ id: 'c1', name: '삼천리', url: '' }] }));
   a.run('renderJobHub()');

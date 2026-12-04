@@ -374,10 +374,30 @@
 
   /* Strict check used when restoring a backup file: nothing may be dropped. */
   function validateBackupState(data) {
+    return backupProblems(data).length === 0;
+  }
+
+  /* Names (Korean) of the parts of a backup that make it unreadable; an empty list means it is fine. */
+  const BACKUP_PART_LABELS = {
+    nickname: '이름', mainGoal: '목표', activity: '활동 기록', completedTasks: '할 일 체크', habits: '습관', plannerEntries: '일정',
+    focusHistory: '집중 기록', focusSettings: '집중 설정', focusRun: '집중 진행 상태', jobPostings: '공고', watchCompanies: '관심 회사',
+    favoriteCerts: '관심 자격증', otherGoals: '다른 목표', taskNames: '할 일 이름', journal: '하루 기록', journalSettings: '하루 기록 설정',
+    journalDraft: '하루 기록 임시 저장', parsedGoal: '목표 분석 결과'
+  };
+  function backupProblems(data) {
     const result = sanitizeState(data);
-    if (!result || result.dropped.length) return false;
+    if (!result) return ['백업 전체'];
+    const problems = result.dropped.slice();
     const s = result.state;
-    return typeof s.mainGoal === 'string' && typeof s.nickname === 'string' && Array.isArray(s.activity) && Array.isArray(s.completedTasks);
+    if (typeof s.mainGoal !== 'string' && !problems.includes('mainGoal')) problems.push('mainGoal');
+    if (typeof s.nickname !== 'string' && !problems.includes('nickname')) problems.push('nickname');
+    if (!Array.isArray(s.activity) && !problems.includes('activity')) problems.push('activity');
+    if (!Array.isArray(s.completedTasks) && !problems.includes('completedTasks')) problems.push('completedTasks');
+    return problems;
+  }
+  function backupProblemNames(problems) {
+    const names = [...new Set(problems.map(k => BACKUP_PART_LABELS[k] || '기타 항목'))];
+    return names.slice(0, 5).join(', ') + (names.length > 5 ? ' 외' : '');
   }
 
   const BACKUP_FORMAT = 'life-ai-backup';
@@ -395,7 +415,11 @@
       return { ok: false, message: '올바른 life-ai 백업 파일이 아니에요.' };
     }
     const migrated = migrateState(backup.state);
-    if (!validateBackupState(migrated)) return { ok: false, message: '백업 데이터의 구조가 올바르지 않아요.' };
+    const problems = backupProblems(migrated);
+    if (problems.length) {
+      return { ok: false, message: '백업 데이터의 구조가 올바르지 않아요.', problems,
+        detail: backupProblemNames(problems) + ' 항목에 문제가 있어요. 파일을 직접 고치지 말고, 앱에서 새로 만든 백업 파일로 다시 시도해 주세요.' };
+    }
     return { ok: true, state: sanitizeState(migrated).state };
   }
 

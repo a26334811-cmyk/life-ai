@@ -1070,6 +1070,7 @@ async function importLifeAIBackup(input){
   if(file.size>LIFE_AI_BACKUP_MAX_BYTES){toast('백업 파일은 16MB 이하만 복원할 수 있어요.');return;}
   try{
     const result=LifeLogic.readBackup(await file.text());
+    if(!result.ok&&result.detail)result.message+=' '+result.detail; // name the broken parts
     if(!result.ok)throw backupError(result.message);
     if(!await uiConfirm('현재 저장된 목표·일정·지원 기록을 백업 파일의 내용으로 교체할까요?\n기존 데이터는 덮어써집니다.',{title:'백업 복원',ok:'복원하기',danger:true}))return;
     const safe=result.state;
