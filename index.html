@@ -1484,10 +1484,11 @@ function homeTodayHTML(){
   const habits=habitEntries();
   const total=entries.length+habits.length;
   const done=entries.filter(e=>e.done).length+habits.filter(h=>Array.isArray(h.checks)&&h.checks.includes(today)).length;
-  if(!total)return `<div class="card home-today"><h3>✅ 오늘 할 일</h3><p class="meta">오늘 등록한 일정과 습관이 아직 없어요.</p><button class="btn secondary" onclick="plannerOpenForm();go('calendar')">＋ 일정 추가</button></div>`;
+  const focusLine=`<p class="meta" id="homeFocusToday">⏱ 오늘 집중 ${LifeLogic.focusMinutes(focusHistory(),x=>x.date===today)}분</p>`;
+  if(!total)return `<div class="card home-today"><h3>✅ 오늘 할 일</h3><p class="meta">오늘 등록한 일정과 습관이 아직 없어요.</p>${focusLine}<button class="btn secondary" onclick="plannerOpenForm();go('calendar')">＋ 일정 추가</button></div>`;
   const entryRows=entries.map(e=>`<label class="check"><input type="checkbox" ${e.done?'checked':''} data-id="${esc(e.id)}" onchange="homeToggleEntry(this.dataset.id)"><span><strong class="${e.done?'done-text':''}">${esc(e.title)}</strong>${e.time?` <span class="meta">${esc(e.time)}</span>`:''}</span></label>`).join('');
   const habitRows=habits.map(h=>{const on=Array.isArray(h.checks)&&h.checks.includes(today);return `<label class="check"><input type="checkbox" ${on?'checked':''} data-id="${esc(h.id)}" onchange="homeToggleHabit(this.dataset.id)"><span><strong class="${on?'done-text':''}">🌱 ${esc(h.name)}</strong></span></label>`;}).join('');
-  return `<div class="card home-today"><h3>✅ 오늘 할 일 <span class="meta">${done}/${total}</span></h3>${entryRows}${habitRows}<button class="btn ghost" onclick="go('calendar')">일정·습관 전체 보기</button></div>`;
+  return `<div class="card home-today"><h3>✅ 오늘 할 일 <span class="meta">${done}/${total}</span></h3>${focusLine}${entryRows}${habitRows}<button class="btn ghost" onclick="go('calendar')">일정·습관 전체 보기</button></div>`;
 }
 /* A check box is drawn again after it is ticked, so the one the keyboard was on disappears. Redraw, then give the focus
    back to the new copy of the same box (found by its onchange text, which holds its id or number). */

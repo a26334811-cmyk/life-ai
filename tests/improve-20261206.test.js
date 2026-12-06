@@ -21,6 +21,20 @@ test('returning to the screen records a timer that ended in the background exact
   assert.equal(a.run('focusHistory().length'),1,'a second visibilitychange does not record it again');
 });
 
+/* #725: the home "오늘 할 일" card also shows today's focus minutes (schedule and habit counts were already there). */
+test('home shows how many minutes were focused today, with and without schedule items', () => {
+  const a = createApp(JSON.stringify({ mainGoal: 'x', goalType: 'cert', focusHistory: [
+    { date: '2026-05-10', minutes: 25, category: 'study', completedAt: '2026-05-10T01:00:00.000Z' },
+    { date: '2026-05-10', minutes: 30, category: 'study', completedAt: '2026-05-10T02:00:00.000Z' },
+    { date: '2026-05-09', minutes: 50, category: 'study', completedAt: '2026-05-09T02:00:00.000Z' }] }));
+  a.run("go('home')");
+  assert.match(a.el('homeContent').innerHTML, /오늘 집중 55분/, 'empty day: only today counts');
+  a.run("state.habits=[{id:'h1',name:'운동',createdAt:'2026-05-01',checks:[]}];renderHome()");
+  const html = a.el('homeContent').innerHTML;
+  assert.match(html, /오늘 할 일 <span class="meta">0\/1</);
+  assert.match(html, /오늘 집중 55분/);
+});
+
 /* #712 / #714: user-facing wording on the opportunities and certificate screens. */
 test('the opportunities screen has no developer wording and the certificate screen says what it does',()=>{
   const opp=section('opportunities');
