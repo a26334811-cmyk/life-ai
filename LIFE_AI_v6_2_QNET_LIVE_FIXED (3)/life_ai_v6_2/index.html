@@ -1879,15 +1879,20 @@ function plannerQuickAdd(){
   const title=input?.value.trim()||'';
   if(!title||title.length>120){toast('제목을 1~120자로 입력해 주세요.');return;}
   const today=koreaToday();
+  const snapshot=JSON.stringify(plannerEntries());
   plannerEntries().push({id:newId(),title,date:today,time:'',category:'personal',repeat:'none',until:'',priority:'normal',done:false});
   plannerSelected=today;
-  persistState();renderCalendar();toast('오늘 일정에 추가했어요.');
+  if(!persistOrRollback('plannerEntries',snapshot))return;
+  renderCalendar();toast('오늘 일정에 추가했어요.');
 }
 function plannerPostpone(id){
   const e=plannerEntries().find(x=>x.id===id);
   if(!e||LifeLogic.isRepeating(e)||!LifeLogic.validDate(e.date)||!e.date)return;
+  const snapshot=JSON.stringify(plannerEntries());
   e.date=plannerDateOffset(e.date,1);
-  persistState();renderCalendar();toast('일정을 '+e.date+'로 미뤘어요.');
+  const movedTo=e.date;
+  if(!persistOrRollback('plannerEntries',snapshot))return;
+  renderCalendar();toast('일정을 '+movedTo+'로 미뤘어요.');
 }
 function plannerEscapeAttr(s){return esc(String(s||''));}
 let focusTickTimer=null,focusEndTimer=null;
@@ -2446,8 +2451,10 @@ async function habitRename(id){
   if(!name||name.length>60){toast('습관 이름을 1~60자로 입력해 주세요.');return;}
   if(name===habit.name)return;
   if(habitEntries().some(x=>x.id!==id&&x.name===name)){toast('같은 이름의 습관이 있어요.');return;}
+  const snapshot=JSON.stringify(habitEntries());
   habit.name=name;
-  persistState();renderCalendar();toast('습관 이름을 바꿨어요.');
+  if(!persistOrRollback('habits',snapshot))return;
+  renderCalendar();toast('습관 이름을 바꿨어요.');
 }
 async function habitRemove(id){
   if(!await uiConfirm('습관과 완료 기록을 삭제할까요?',{title:'습관 삭제',ok:'삭제',danger:true}))return;
@@ -3608,15 +3615,18 @@ function startCertGoal(){
     message='취득 준비 목표를 추가했어요.';
   }
   if(lookup&&isGoalCertSchedule(lookup.data,lookup.year)) state.certSchedule={...lookup.data,fetchedAt:lookup.fetchedAt};
-  persistState();toast(message);go('goals');
+  const saved=persistState();
+  toast(saved?message:'저장하지 못했어요. 백업 후 공간을 확보해 주세요.',saved?0:6000);go('goals');
 }
 function saveFavoriteCert(){
   const input=document.getElementById('certSearchInput');
   if(!input.dataset.code){toast('검색 목록에서 자격증을 선택한 뒤 저장해 주세요.');return;}
   state.favoriteCerts=Array.isArray(state.favoriteCerts)?state.favoriteCerts:[];
   if(state.favoriteCerts.some(x=>x.code===input.dataset.code)){toast('이미 관심 목록에 있어요.');return;}
+  const snapshot=JSON.stringify(state.favoriteCerts);
   state.favoriteCerts.push({name:input.value.trim(),code:input.dataset.code});
-  persistState();toast('관심 자격증 목록에 저장했어요.');
+  if(!persistOrRollback('favoriteCerts',snapshot))return;
+  toast('관심 자격증 목록에 저장했어요.');
 }
 function openFavoriteCert(button){
   go('cert');chooseCert(button);
