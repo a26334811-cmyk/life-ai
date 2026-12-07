@@ -420,7 +420,23 @@
       return { ok: false, message: '백업 데이터의 구조가 올바르지 않아요.', problems,
         detail: backupProblemNames(problems) + ' 항목에 문제가 있어요. 파일을 직접 고치지 말고, 앱에서 새로 만든 백업 파일로 다시 시도해 주세요.' };
     }
-    return { ok: true, state: sanitizeState(migrated).state };
+    return { ok: true, state: sanitizeState(migrated).state, exportedAt: typeof backup.exportedAt === 'string' ? backup.exportedAt : '' };
+  }
+
+  /* The question asked before a backup replaces the records: which backup it is (day it was made, how many records)
+     next to what the phone holds now, plus one warning line when the backup holds far fewer records than now. */
+  function backupConfirmText(backupState, exportedAt, currentState) {
+    const count = (s, key) => (s && Array.isArray(s[key]) ? s[key].length : 0);
+    const describe = s => '일정 ' + count(s, 'plannerEntries') + '개·습관 ' + count(s, 'habits') + '개·집중 기록 ' + count(s, 'focusHistory') + '개';
+    const ms = Date.parse(exportedAt || '');
+    const made = Number.isFinite(ms) ? koreaDate(ms) : '알 수 없음';
+    let text = '현재 저장된 기록을 백업 파일의 내용으로 교체할까요?\n\n백업 만든 날: ' + made + ' · ' + describe(backupState) +
+      '\n지금 기록: ' + describe(currentState) + '\n\n기존 데이터는 덮어써집니다.';
+    const backupTotal = recordCount(backupState), currentTotal = recordCount(currentState);
+    if (currentTotal - backupTotal >= 3 && backupTotal * 2 < currentTotal) {
+      text += '\n⚠ 이 백업은 지금 기록보다 훨씬 적어요. 옛날 파일이 아닌지 확인해 주세요.';
+    }
+    return text;
   }
 
   /* ---------- focus timer ---------- */
@@ -1104,7 +1120,7 @@
     validDate, koreaDate, dateOffset, daysInMonth, weekStart, periodDates, scheduleItems,
     occurs, occurrencesByDate, isRepeating, isDone, toggleDone, skipOccurrence, habitStreak, isHabitRestDay,
     STATE_SCHEMA_VERSION, migrateState, sanitizeState, validateBackupState,
-    BACKUP_FORMAT, BACKUP_VERSION, readBackup,
+    BACKUP_FORMAT, BACKUP_VERSION, readBackup, backupConfirmText,
     focusMinutes, resumeFocus, backupNudge, hasUserData, recordCount
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

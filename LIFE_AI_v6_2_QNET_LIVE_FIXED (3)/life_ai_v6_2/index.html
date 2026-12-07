@@ -669,7 +669,7 @@ h3{font-size:16px;line-height:1.4}
    If a function the page needs is missing, drop the saved logic.js and reload once to fetch the matching file.
    Keep this list equal to every LifeLogic.<name> used below (a test checks it). */
 (function(){
-  var need=['BACKUP_FORMAT','BACKUP_VERSION','FOCUS_CATEGORIES','FOCUS_HISTORY_LIMIT','FOCUS_MINUTES','MAX_GOALS','MAX_POSTING_EVENTS','MAX_TASKS','POSTING_NOTES_MAX','STATE_SCHEMA_VERSION','addGoalTask','backupNudge','canAddGoal','certSchedulesOf','cleanPostingEvents','cleanPostingUrl','cleanTitle','dateOffset','deadlineInRange','extractDeadline','findGoalByTitle','firstUrl','focusCategoryName','focusMinutes','goalCount','goalList','goalProgress','goalTaskNames','habitStreak','isDone','isFocusMinutes','isHabitRestDay','isRepeating','koreaDate','migrateState','nextExam','occurrencesByDate','occurs','parkActiveGoal','parseShareParams','periodDates','postingEventsOf','readBackup','removeGoal','removeGoalTask','renameGoalTask','resetGoalTasks','restoreParkedGoal','resumeFocus','sanitizeState','scheduleItems','searchSchedule','skipOccurrence','stepTab','swipeDirection','switchGoal','toggleDone','upcomingAlerts','validDate','validTime','weekStart','JOURNAL_MOODS','JOURNAL_TEXT_MAX','cleanJournalEntries','cleanJournalSettings','journalEntryOn','journalMood','journalReminderDue','journalStats','journalStreak'];
+  var need=['BACKUP_FORMAT','BACKUP_VERSION','FOCUS_CATEGORIES','FOCUS_HISTORY_LIMIT','FOCUS_MINUTES','MAX_GOALS','MAX_POSTING_EVENTS','MAX_TASKS','POSTING_NOTES_MAX','STATE_SCHEMA_VERSION','addGoalTask','backupConfirmText','backupNudge','canAddGoal','certSchedulesOf','cleanPostingEvents','cleanPostingUrl','cleanTitle','dateOffset','deadlineInRange','extractDeadline','findGoalByTitle','firstUrl','focusCategoryName','focusMinutes','goalCount','goalList','goalProgress','goalTaskNames','habitStreak','isDone','isFocusMinutes','isHabitRestDay','isRepeating','koreaDate','migrateState','nextExam','occurrencesByDate','occurs','parkActiveGoal','parseShareParams','periodDates','postingEventsOf','readBackup','removeGoal','removeGoalTask','renameGoalTask','resetGoalTasks','restoreParkedGoal','resumeFocus','sanitizeState','scheduleItems','searchSchedule','skipOccurrence','stepTab','swipeDirection','switchGoal','toggleDone','upcomingAlerts','validDate','validTime','weekStart','JOURNAL_MOODS','JOURNAL_TEXT_MAX','cleanJournalEntries','cleanJournalSettings','journalEntryOn','journalMood','journalReminderDue','journalStats','journalStreak'];
   var logic=typeof LifeLogic!=='undefined'?LifeLogic:null;
   var flag='lifeAILogicReload';
   if(logic&&need.every(function(n){return logic[n]!==undefined;})){try{sessionStorage.removeItem(flag);}catch(e){}return;}
@@ -1072,7 +1072,7 @@ async function importLifeAIBackup(input){
     const result=LifeLogic.readBackup(await file.text());
     if(!result.ok&&result.detail)result.message+=' '+result.detail; // name the broken parts
     if(!result.ok)throw backupError(result.message);
-    if(!await uiConfirm('현재 저장된 목표·일정·지원 기록을 백업 파일의 내용으로 교체할까요?\n기존 데이터는 덮어써집니다.',{title:'백업 복원',ok:'복원하기',danger:true}))return;
+    if(!await uiConfirm(LifeLogic.backupConfirmText(result.state,result.exportedAt,state),{title:'백업 복원',ok:'복원하기',danger:true}))return;
     const safe=result.state;
     delete safe.focusRun; // also for older backup files made while a timer was running
     const snapshot=localStorage.getItem(STORAGE_KEY);
