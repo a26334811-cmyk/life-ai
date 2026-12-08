@@ -15,6 +15,7 @@ const { Readable } = require('node:stream');
 const MAX_BYTES = 1536 * 1024;
 const MAX_REDIRECTS = 3;
 const TIMEOUT_MS = 7000;
+const TOTAL_MS = 9000;      // all requests of one read together (redirects included)
 const USER_AGENT = 'life-ai-link-preview/1.0 (reads one page for its owner)';
 
 /* ---------- address safety ---------- */
@@ -156,6 +157,8 @@ function createSafeFetch(lookup) {
 }
 
 function userError(message, status) {
+  // every failure tells the user what to do next
+  if (!/직접 입력/.test(message)) message += ' 직접 입력해 주세요.';
   const error = new Error(message);
   error.userMessage = message;
   error.status = status || 400;
@@ -203,15 +206,18 @@ async function readLimited(response) {
   return all;
 }
 
-async function fetchPage(rawUrl, { fetchImpl, lookupImpl }) {
+async function fetchPage(rawUrl, { fetchImpl, lookupImpl, now = Date.now }) {
   let current = rawUrl;
+  const endAt = now() + TOTAL_MS;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const left = endAt - now();
+    if (left < 500) throw userError('페이지가 응답하지 않아요. 잠시 뒤 다시 시도하거나 직접 입력해 주세요.', 504);
     const url = await assertPublicUrl(current, lookupImpl);
     let response;
     try {
       response = await fetchImpl(url.href, {
         redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(Math.min(TIMEOUT_MS, Math.max(500, endAt - now()))),
         headers: { 'user-agent': USER_AGENT, accept: 'text/html,application/xhtml+xml', 'accept-language': 'ko,en;q=0.8' }
       });
     } catch (e) {
@@ -226,7 +232,8 @@ async function fetchPage(rawUrl, { fetchImpl, lookupImpl }) {
     if (response.status === 401 || response.status === 403 || response.status === 429) {
       throw userError('이 사이트는 자동으로 읽을 수 없게 막혀 있어요. 직접 입력해 주세요.', 502);
     }
-    if (!response.ok) throw userError('페이지를 불러오지 못했어요. (' + response.status + ')', 502);
+    if (response.status === 404 || response.status === 410) throw userError('공고 페이지가 없어요. 공고가 내려갔거나 주소가 바뀌었을 수 있어요.', 502);
+    if (!response.ok) throw userError('페이지를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.', 502);
     const type = response.headers.get('content-type') || '';
     if (!/text\/html|application\/xhtml/i.test(type)) throw userError('웹 페이지가 아니라서 읽을 수 없어요.', 415);
     const bytes = await readLimited(response);
@@ -408,7 +415,7 @@ function createHandler(deps) {
     const raw = String((event.queryStringParameters && event.queryStringParameters.url) || '').trim();
     if (!raw || raw.length > 2000) return json(400, { ok: false, message: '공고 링크를 입력해 주세요.' });
     try {
-      const { html, finalUrl } = await fetchPage(raw, { fetchImpl, lookupImpl });
+      const { html, finalUrl } = await fetchPage(raw, { fetchImpl, lookupImpl, now: deps && deps.now });
       const result = parsePage(html, finalUrl);
       if (!result.title && !result.company && !result.deadline) {
         return json(200, { ...result, ok: false, message: '이 페이지에서는 공고 정보를 찾지 못했어요. 직접 입력해 주세요.' });

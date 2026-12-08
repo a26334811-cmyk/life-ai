@@ -141,7 +141,9 @@ test('a normal page is read through one safe redirect',async()=>{
 
 test('blocked, missing, non-HTML and failing pages give friendly messages',async()=>{
   assert.match((await call('https://e.com/a',async()=>page('',{status:403}))).body.message,/막혀 있어요/);
-  assert.match((await call('https://e.com/a',async()=>page('',{status:404}))).body.message,/불러오지 못했어요/);
+  const gone=(await call('https://e.com/a',async()=>page('',{status:404}))).body.message;
+  assert.match(gone,/공고 페이지가 없어요/);assert.doesNotMatch(gone,/\(404\)/,'no bare status number');
+  assert.match((await call('https://e.com/a',async()=>page('',{status:500}))).body.message,/불러오지 못했어요/);
   assert.match((await call('https://e.com/a',async()=>page('%PDF',{type:'application/pdf'}))).body.message,/웹 페이지가 아니라서/);
   const down=await call('https://e.com/a',async()=>{throw new Error('timeout');});
   assert.equal(down.status,504);
@@ -305,3 +307,23 @@ test('a long description keeps a deadline that sits far down the text (JSON-LD a
   assert.equal(huge.description.length,30000,'still capped');
 });
 
+
+test('every failure message ends with what to do next (#793)',async()=>{
+  for(const [url,impl] of [['https://e.com/a',async()=>page('',{status:404})],['https://e.com/a',async()=>page('',{status:500})],
+    ['https://e.com/a',async()=>page('%PDF',{type:'application/pdf'})],['https://e.com/a',async()=>{throw new Error('down');}],
+    ['ftp://e.com/a',async()=>page('x')],['https://user:pw@e.com/a',async()=>page('x')]]){
+    const message=(await call(url,impl)).body.message;
+    assert.match(message,/직접 입력해 주세요/,message);
+  }
+});
+
+test('one read has a single time limit for all its redirects together (#827)',async()=>{
+  let clock=0,requests=0;
+  const handler=createHandler({lookupImpl:publicLookup,now:()=>clock,
+    fetchImpl:async()=>{requests++;clock+=4000;return page('',{status:302,headers:{location:'https://e.com/next'+requests}});}});
+  const r=await handler({queryStringParameters:{url:'https://e.com/a'},headers:SAME_ORIGIN});
+  const body=JSON.parse(r.body);
+  assert.equal(r.statusCode,504);
+  assert.match(body.message,/응답하지 않아요/);
+  assert.ok(requests<=3,'stops when the total time is used up, not after 4 slow hops ('+requests+')');
+});

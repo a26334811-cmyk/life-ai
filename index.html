@@ -334,7 +334,7 @@
 .insights-day{aspect-ratio:1;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 .insights-day.low{background:#dbeafe;color:#17324a}
 .insights-day.medium{background:#93c5fd;color:#17324a}
-.insights-day.high{background:#3b82f6;color:white}
+.insights-day.high{background:#2563eb;color:white}
 .insights-day.max{background:#1d4ed8;color:white}
 .insights-day.future{opacity:.45}
 .insights-day.selected{outline:2px solid var(--primary);outline-offset:2px}
@@ -583,6 +583,7 @@ h3{font-size:16px;line-height:1.4}
     <div class="card">
       <label for="certSearchInput"><strong>🔎 자격증 종목 검색</strong></label>
       <p class="meta">이름 일부를 입력하고 목록에서 종목을 선택하세요. 예: 설비보전, 전기, 산업안전</p>
+      <p class="meta">Q-Net(한국산업인력공단)에서 시험을 보는 국가자격만 찾을 수 있어요. 토익처럼 다른 곳에서 보는 시험은 일정 탭에 직접 적어 주세요.</p>
       <input id="certSearchInput" type="search" autocomplete="off" placeholder="자격증 이름 입력" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px" oninput="searchCertNames()" onkeydown="if(event.key==='Enter'){event.preventDefault();loadLiveCertSchedule()}">
       <div id="certSearchMatches" aria-live="polite"></div>
       <div class="field"><label for="certYear">시행년도</label><select id="certYear" onchange="loadLiveCertSchedule()"></select></div>
@@ -622,10 +623,10 @@ h3{font-size:16px;line-height:1.4}
       <div class="field"><label for="postingDeadline">지원 마감일 (미정·채용시 마감이면 비워두세요)</label><input id="postingDeadline" type="date" oninput="postingDeadlineAuto=false"></div>
       <div class="field"><label for="postingDeadlineTime">마감 시각 (선택, 예: 18:00 · 몰라도 괜찮아요)</label><input id="postingDeadlineTime" type="time" oninput="postingDeadlineAuto=false"></div>
       <label class="check"><input id="postingAlways" type="checkbox"><span>상시채용·채용시 마감 (마감일이 없어요)</span></label>
-      <details><summary>공고 글을 복사해 붙여넣어 마감일 찾기 (선택)</summary><div class="field"><label for="postingPaste">공고 내용 붙여넣기</label><textarea id="postingPaste" onpaste="setTimeout(fillPostingFromPaste,0)" style="width:100%;min-height:90px" placeholder="공고 화면의 글을 복사해서 붙여넣어 보세요"></textarea></div><button type="button" class="btn secondary" onclick="fillPostingFromPaste()">마감일 찾기</button></details>
+      <details><summary>공고 글을 복사해 붙여넣어 마감일 찾기 (선택)</summary><div class="field"><label for="postingPaste">공고 내용 붙여넣기</label><textarea id="postingPaste" onpaste="setTimeout(fillPostingFromPaste,0)" style="width:100%;min-height:90px" placeholder="공고 화면의 글을 복사해서 붙여넣어 보세요"></textarea></div><button type="button" class="btn secondary" onclick="fillPostingFromPaste()">마감일 찾기</button><p id="postingPasteStatus" class="meta" role="status" aria-live="polite"></p></details>
       <details><summary>지역·조건 메모 추가 (선택)</summary><div class="field"><label for="postingRegion">근무지역 (선택)</label><input id="postingRegion"></div>
       <div class="field"><label for="postingNotes">필수·우대조건과 메모 (선택)</label><textarea id="postingNotes" maxlength="2000" style="width:100%;min-height:80px"></textarea></div></details>
-      <button class="btn primary" type="submit">공고 저장</button><button class="btn ghost" type="button" onclick="clearPostingForm()">입력 초기화</button>
+      <button class="btn primary" type="submit">공고 저장</button><button class="btn ghost" type="button" onclick="confirmClearPostingForm()">입력 초기화</button>
       <p class="meta">링크나 붙여넣은 글에서 찾은 내용은 참고용이에요. 틀릴 수 있으니 공식 공고에서 마감일을 꼭 확인하고 저장해 주세요.</p>
     </form></details>
     <datalist id="stepNames"><option value="서류 발표"><option value="인적성·필기시험"><option value="1차 면접"><option value="2차 면접"><option value="최종 발표"></datalist>
@@ -1340,7 +1341,10 @@ function createGoal(){
   applyNewGoal(`${company} ${job} 취업`,{parsedGoal:{},goalType:'job',activity:'취업 목표를 만들었어요'});
 }
 function quickGoal(title){
-  applyNewGoal((title||'새 목표').trim(),{goalType:document.getElementById('certStart').classList.contains('active')?'cert':'',activity:'목표를 만들었어요'});
+  // The screen the choice was made on decides the kind: the certificate screen makes a cert goal, the support screen a support goal
+  // ('청년 생활지원 찾기' has none of the words inferGoal looks for, and '취업·구직 지원 찾기' would otherwise become a job goal).
+  const on=id=>Boolean(document.getElementById(id)?.classList?.contains('active'));
+  applyNewGoal((title||'새 목표').trim(),{goalType:on('certStart')?'cert':on('policyStart')?'policy':'',activity:'목표를 만들었어요'});
 }
 function finishGoalCreation(){
   const nick=getNick();
@@ -1801,8 +1805,16 @@ async function plannerSave(){
     // The form shows the day the user tapped; if they left it unchanged, the series keeps its own start date.
     const startDate=old&&LifeLogic.isRepeating(old)&&date===occurrence&&repeat!=='none'?old.date:date;
     const item={...(old||{}),id:old?.id||newId(),title,date:startDate,time,category,repeat,until,priority};
-    if(LifeLogic.isRepeating(item)){item.done=false;if(!Array.isArray(item.doneDates))item.doneDates=[];}
-    else{item.done=Boolean(old?.done)&&!LifeLogic.isRepeating(old);delete item.doneDates;delete item.skipDates;}
+    if(LifeLogic.isRepeating(item)){
+      item.done=false;if(!Array.isArray(item.doneDates))item.doneDates=[];
+      // a finished one-time entry that becomes repeating keeps its day ticked
+      if(old&&!LifeLogic.isRepeating(old)&&old.done===true&&old.date===item.date&&!item.doneDates.includes(item.date))item.doneDates=[...item.doneDates,item.date];
+    }
+    else{
+      // a repeating entry that becomes one-time stays done if the day it now sits on was ticked
+      item.done=old?(LifeLogic.isRepeating(old)?LifeLogic.isDone(old,item.date):Boolean(old.done)):false;
+      delete item.doneDates;delete item.skipDates;
+    }
     // A new repeat kind or start day makes old "skip" and "done" marks point at days that no longer match.
     if(old&&LifeLogic.isRepeating(item)&&(old.repeat!==repeat||old.date!==date)&&((old.skipDates||[]).length||(old.doneDates||[]).length)){
       item.skipDates=[];item.doneDates=[];resetNote='반복 방식이나 시작일이 바뀌어 예전 건너뛰기·완료 표시를 지웠어요.';
@@ -3221,6 +3233,14 @@ function confirmPostingDeadline(id){
   const saved=persistState();renderJobHub();
   if(saved)toast('마감일을 확인한 걸로 표시했어요.');
 }
+/* The reset button: asks first when anything is typed, so one slip next to "공고 저장" does not wipe the form. */
+async function confirmClearPostingForm(){
+  const typed=['postingCompany','postingTitle','postingUrl','postingDeadline','postingDeadlineTime','postingRegion','postingNotes','postingPaste']
+    .some(id=>String(document.getElementById(id)?.value||'').trim());
+  if(typed&&!await uiConfirm('입력한 내용을 모두 지울까요?',{title:'입력 초기화',ok:'지우기',danger:true}))return false;
+  clearPostingForm();
+  return true;
+}
 function clearPostingForm(){
   ['postingId','postingCompany','postingTitle','postingUrl','postingDeadline','postingDeadlineTime','postingRegion','postingNotes','postingPaste'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
   const always=document.getElementById('postingAlways');if(always)always.checked=false;
@@ -3228,12 +3248,15 @@ function clearPostingForm(){
   document.getElementById('postingFormTitle').textContent='관심 공고 저장';
   postingSetStatus('');
   postingFetchVersion++; // a link read still in progress must not fill the cleared form
+  postingLinkFilled={url:'',fields:{}};
   const button=document.getElementById('postingFetch');
   if(button)button.disabled=false;
 }
 /* Fills the posting form from the pasted link. Only EMPTY fields are filled, so nothing the user typed is overwritten. */
 let postingFetchVersion=0;
-function postingSetStatus(message){const el=document.getElementById('postingFetchStatus');if(el)el.textContent=message;}
+function postingSetStatus(message){const el=document.getElementById('postingFetchStatus');if(el)el.textContent=message;const near=document.getElementById('postingPasteStatus');if(near)near.textContent='';}
+/* Paste results go next to the paste box (where the user is looking) and to the line at the top. */
+function postingPasteSay(message){postingSetStatus(message);const near=document.getElementById('postingPasteStatus');if(near)near.textContent=message;}
 function postingFillField(id,value){
   const el=document.getElementById(id);
   if(!el||!value||String(el.value||'').trim())return false;
@@ -3284,6 +3307,17 @@ async function fetchWithTimeout(url,ms){
   try{return await fetch(url,{signal:controller.signal});}
   finally{clearTimeout(timer);}
 }
+/* What the last link read filled in, so reading another link can take those values out again (user edits stay). */
+let postingLinkFilled={url:'',fields:{}};
+const POSTING_LINK_FIELDS=['postingTitle','postingCompany','postingRegion','postingDeadline','postingDeadlineTime'];
+function postingClearOldLinkValues(url){
+  if(!postingLinkFilled.url||postingLinkFilled.url===url)return;
+  for(const [id,value] of Object.entries(postingLinkFilled.fields)){
+    const el=document.getElementById(id);
+    if(el&&String(el.value||'')===value){el.value='';if(id==='postingDeadline')postingDeadlineAuto=false;}
+  }
+  postingLinkFilled={url:'',fields:{}};
+}
 async function fillPostingFromUrl(){
   const url=LifeLogic.cleanPostingUrl(document.getElementById('postingUrl')?.value||'');
   if(!url){postingSetStatus('먼저 올바른 공고 링크를 입력해 주세요.');return;}
@@ -3303,7 +3337,12 @@ async function fillPostingFromUrl(){
     const data=await response.json().catch(()=>({}));
     if(version!==postingFetchVersion)return;
     if(!response.ok||!data.ok){const failure=new Error(data.message||'이 링크는 읽지 못했어요. 직접 입력해 주세요.');failure.friendly=true;throw failure;}
+    postingClearOldLinkValues(url);
+    const before=Object.fromEntries(POSTING_LINK_FIELDS.map(id=>[id,String(document.getElementById(id)?.value||'')]));
     const applied=applyPostingInfo(data);
+    const fields={};
+    for(const id of POSTING_LINK_FIELDS){const now=String(document.getElementById(id)?.value||'');if(now&&now!==before[id])fields[id]=now;}
+    postingLinkFilled={url,fields};
     let message=applied.message;
     // A deadline that was found but is already past is explained in the message; do not also say "not found".
     if(!applied.deadlinePast&&!document.getElementById('postingDeadline')?.value){
@@ -3322,12 +3361,12 @@ async function fillPostingFromUrl(){
 }
 function fillPostingFromPaste(){
   const text=document.getElementById('postingPaste')?.value||'';
-  if(!text.trim()){postingSetStatus('붙여넣을 공고 글을 먼저 입력해 주세요.');return;}
+  if(!text.trim()){postingPasteSay('붙여넣을 공고 글을 먼저 입력해 주세요.');return;}
   const opts={paste:true};
   const {found,message}=applyPostingInfo({description:text},opts);
   const linkFilled=postingFillField('postingUrl',LifeLogic.cleanPostingUrl(LifeLogic.firstUrl(text)));
-  if(found)postingSetStatus(message+(linkFilled?' 글 안의 링크도 채웠어요.':''));
-  else postingSetStatus(linkFilled?'글 안의 링크를 채웠어요. 마감일은 찾지 못했으니 직접 입력해 주세요.':'글에서 마감일로 볼 만한 날짜를 찾지 못했어요. 직접 입력해 주세요.');
+  if(found)postingPasteSay(message+(linkFilled?' 글 안의 링크도 채웠어요.':''));
+  else postingPasteSay(linkFilled?'글 안의 링크를 채웠어요. 마감일은 찾지 못했으니 직접 입력해 주세요.':'글에서 마감일로 볼 만한 날짜를 찾지 못했어요. 직접 입력해 주세요.');
   if(opts.conflict)return askReplaceDeadline(opts.conflict,opts.conflictTime);
 }
 async function askReplaceDeadline(date,time){
@@ -3510,14 +3549,19 @@ function safeUrl(value){
   // Links that carry a user name or password are refused so the secret is never stored or shown.
   try{const url=new URL(value);return ['https:','http:'].includes(url.protocol)&&!url.username&&!url.password?url.href:'';}catch{return '';}
 }
+/* Digits of a date as yyyymmdd. Work24 sometimes writes yy-mm-dd ('26-12-31'), which gets the century added. */
+function dateDigits(s){
+  const t=String(s||'').replace(/\D/g,'');
+  return t.length===6?'20'+t:t;
+}
 function fmtDate(s){
   if(!s) return '미정';
-  const t=String(s).replace(/\D/g,'');
+  const t=dateDigits(s);
   if(t.length!==8) return s;
   return `${t.slice(0,4)}.${t.slice(4,6)}.${t.slice(6,8)}`;
 }
 function daysUntil(s){
-  const t=String(s||'').replace(/\D/g,'');
+  const t=dateDigits(s);
   if(t.length!==8)return '';
   const iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;
   if(!LifeLogic.validDate(iso))return '';
@@ -3725,7 +3769,7 @@ async function searchCertNames(){
   document.getElementById('liveCertResults').innerHTML='';
   document.getElementById('liveCertStatus').textContent='종목을 선택하면 시험일정을 확인할 수 있어요.';
   const query=input.value.trim();
-  if(query.length<2){matches.innerHTML='';return;}
+  if(query.length<2){matches.innerHTML=query?'<p class="meta">두 글자 이상 입력하면 종목을 찾아 드려요.</p>':'';return;}
   matches.innerHTML='<p class="meta">종목 검색 중…</p>';
   certSearchTimer=setTimeout(async()=>{
     try{
