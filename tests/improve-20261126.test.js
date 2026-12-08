@@ -49,3 +49,31 @@ test('records that share an id get new ids, the first one keeps its id (#592)',(
   const fine={schemaVersion:2,habits:[{id:'a',name:'x',checks:[]},{id:'b',name:'y',checks:[]}]};
   assert.deepEqual(L.migrateState(fine).habits.map(h=>h.id),['a','b']);
 });
+
+test('after a check box is ticked and the list is redrawn, the keyboard focus goes to the new copy of the same box (#596)',async()=>{
+  const a=createApp(JSON.stringify({schemaVersion:2,mainGoal:'x',goalType:'custom',completedTasks:[false,false,false,false,false]}));
+  const box=(onchange)=>({onchange,focused:null,getAttribute(k){return k==='onchange'?this.onchange:null;},focus(o){this.focused=o||true;}});
+  let list=[box('toggleTask(1)'),box('toggleTask(2)'),box('toggleTask(3)')];
+  const old=list[1];
+  const doc=a.context.document;
+  doc.activeElement=old;
+  doc.querySelector=sel=>sel==='.screen.active'?{querySelectorAll:()=>list}:null;
+  // the redraw makes brand-new boxes, like innerHTML does
+  a.context.__redraw=()=>{list=[box('toggleTask(1)'),box('toggleTask(2)'),box('toggleTask(3)')];};
+  a.run('renderTasks=()=>__redraw()');
+  await a.run('toggleTask(2)');
+  assert.equal(a.saved().completedTasks[2],true,'the tick is saved');
+  assert.ok(!old.focused,'the removed box is not the one focused');
+  assert.ok(list[1].focused,'the new copy of the same box has the focus');
+  assert.equal(list[0].focused,null);
+  assert.equal(list[2].focused,null);
+});
+
+test('redrawing with nothing focused (a mouse tap) does not move the focus and still redraws (#596)',()=>{
+  const a=createApp(JSON.stringify({schemaVersion:2}));
+  a.context.document.activeElement=null;
+  let drawn=0;
+  a.context.__draw=()=>{drawn++;};
+  a.run('redrawKeepingFocus(()=>__draw())');
+  assert.equal(drawn,1);
+});
