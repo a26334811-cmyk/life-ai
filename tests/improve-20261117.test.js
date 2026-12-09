@@ -30,24 +30,6 @@ test('restoring a file that is not a backup shows Korean messages, never the raw
 });
 
 /* #74 */
-test('Work24 search: the keyword box starts with the current keyword, can be edited, and an empty result shows it',async()=>{
-  const urls=[];
-  const a=createApp(undefined,{fetch:async url=>{urls.push(url);return {ok:true,json:async()=>({items:[]})};}});
-  a.run("quickGoal('취업 기회 탐색')");
-  a.run("go('liveJobs')");
-  assert.equal(a.el('liveJobKeyword').value,'취업 기회 탐색');
-  await a.run('loadLiveJobs()');
-  assert.match(decodeURIComponent(urls[0]),/keyword=취업 기회 탐색/);
-  assert.match(a.el('liveJobStatus').innerHTML,/검색어: 취업 기회 탐색/);
-  a.el('liveJobKeyword').value='삼천리 시설관리';
-  await a.run('loadLiveJobs()');
-  assert.match(decodeURIComponent(urls[1]),/keyword=삼천리 시설관리/);
-  assert.match(a.el('liveJobStatus').innerHTML,/검색어: 삼천리 시설관리/);
-  a.el('liveJobKeyword').value='   ';
-  await a.run('loadLiveJobs()');
-  assert.match(decodeURIComponent(urls[2]),/keyword=취업 기회 탐색/,'blank box falls back to the default keyword');
-});
-
 /* #78 */
 test('job goal home card describes what the button really opens',()=>{
   const a=createApp();
@@ -80,7 +62,8 @@ test('job goal: the opportunity screen shows the job card under All and Job, and
   assert.match(feed.innerHTML,/취업 관리 열기/);
   assert.doesNotMatch(feed.innerHTML,/기회가 없어요|기회는 아직 없어요/);
   a.run("filterOpportunities('job')");
-  assert.match(feed.innerHTML,/고용24 공고 조회/);
+  assert.match(feed.innerHTML,/취업 관리 열기/);
+  assert.doesNotMatch(feed.innerHTML,/고용24/,'the Work24 lookup is no longer offered (no key available)');
   a.run("filterOpportunities('cert')");
   assert.match(feed.innerHTML,/이 종류의 기회는 아직 없어요/);
   assert.doesNotMatch(feed.innerHTML,/취업 관리 열기/);
@@ -117,4 +100,13 @@ test('pasting text with a deadline when the deadline box is already filled says 
   b.run('fillPostingFromPaste()');
   assert.doesNotMatch(status(b),/찾지 못했어요/);
   assert.match(status(b),/입력한 값과 같아요/);
+});
+
+/* 2026-12-09: the Work24 job lookup was taken out (no key can be had, so it never worked). Saved postings and link reading stay. */
+test('the Work24 lookup is gone from every screen, while saving postings and reading links stay',()=>{
+  const {html}=require('./helpers/app-harness.js');
+  assert.doesNotMatch(html,/liveJobs|loadLiveJobs|고용24 공고 조회|고용24 실제 공고|liveJobStatus/);
+  assert.doesNotMatch(html,/work24-jobs/,'the page never calls the Work24 server function');
+  assert.match(html,/onclick="go\('jobHub'\)">관심 회사·지원 현황/,'job management is still on the home screen');
+  assert.match(html,/fillPostingFromUrl/,'reading a posting link still works');
 });

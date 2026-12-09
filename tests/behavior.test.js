@@ -1108,21 +1108,6 @@ function manualFetch(){
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 
-test('a slow, older Work24 answer does not overwrite the newer search result',async()=>{
-  const {fetchImpl,pending}=manualFetch();
-  const a=createApp(JSON.stringify({mainGoal:'삼천리 정비 취업'}),{fetch:fetchImpl});
-  a.run('loadLiveJobs()');
-  a.run("state.mainGoal='포스코 설비 취업';loadLiveJobs()");
-  assert.equal(pending.length,2);
-  pending[1].release({source:'고용24',items:[{company:'포스코',title:'새 검색 결과',closeDt:'2099-01-01'}]});
-  await settle();
-  pending[0].release({source:'고용24',items:[{company:'삼천리',title:'늦게 온 이전 결과',closeDt:'2099-01-01'}]});
-  await settle();
-  const shown=a.el('liveJobResults').innerHTML;
-  assert.ok(shown.includes('새 검색 결과'),'the newer result is on screen');
-  assert.ok(!shown.includes('늦게 온 이전 결과'),'the late older answer is dropped');
-});
-
 test('a slow, older Q-Net schedule answer does not replace the schedule of the chosen certificate',async()=>{
   const {fetchImpl,pending}=manualFetch();
   const a=createApp(JSON.stringify({mainGoal:'위험물산업기사 준비',goalType:'cert',parsedGoal:{subject:'위험물산업기사'}}),{fetch:fetchImpl});
@@ -1493,31 +1478,6 @@ const hangingFetch=(seen)=>(url,options)=>new Promise((_,reject)=>{
 // Make the 15-second timer fire at once so the test does not wait.
 const expireTimeoutNow=a=>{a.context.AbortSignal={timeout:()=>AbortSignal.abort(new DOMException('timed out','TimeoutError')),any:s=>AbortSignal.any(s)};};
 
-test('job search that never answers shows a slow-connection notice with a retry button',async()=>{
-  const seen=[];
-  const a=createApp(undefined,{fetch:hangingFetch(seen)});
-  a.run("state.mainGoal='시설관리 신입'");
-  expireTimeoutNow(a);
-  await a.run('loadLiveJobs()');
-  assert.equal(seen.length,1);
-  assert.match(a.el('liveJobStatus').innerHTML,/연결이 느려요/);
-  assert.match(a.el('liveJobStatus').innerHTML,/loadLiveJobs\(\)/,'retry button is shown');
-  assert.doesNotMatch(a.el('liveJobStatus').innerHTML,/WORK24_AUTH_KEY/);
-});
-
-test('job search request has a 15 second limit that a newer search can still cancel',async()=>{
-  const seen=[];
-  const a=createApp(undefined,{fetch:hangingFetch(seen)});
-  a.run("state.mainGoal='시설관리 신입'");
-  const first=a.run('loadLiveJobs()');
-  a.run('loadLiveJobs()'); // the second search cancels the first one
-  await first;
-  assert.equal(seen[0].aborted,true);
-  assert.equal(seen[0].reason.name,'AbortError');
-  assert.equal(seen[1].aborted,false,'the newer search keeps waiting');
-  assert.doesNotMatch(a.el('liveJobStatus').innerHTML,/연결이 느려요/,'a cancelled search shows no error');
-});
-
 test('cert schedule and cert name search also give up with a retry button',async()=>{
   const seen=[];
   const a=createApp(undefined,{fetch:hangingFetch(seen)});
@@ -1635,20 +1595,8 @@ test('reset removes the main save and the kept damaged original, and the prompt 
   assert.equal(b.storage.get(damagedKeys(b.storage)[0]),'{not json','cancelled reset keeps everything');
 });
 
-test('offline errors are shown in plain Korean; the env-variable hint only appears when the server key is missing',async()=>{
+test('offline errors are shown in plain Korean',async()=>{
   const offline=async()=>{throw new TypeError('Failed to fetch');};
-  const a=createApp(JSON.stringify({mainGoal:'전기기사',goalType:'job'}),{fetch:offline});
-  await a.run('loadLiveJobs()');
-  const jobs=a.el('liveJobStatus').innerHTML;
-  assert.match(jobs,/인터넷 연결을 확인하고 다시 시도해 주세요/);
-  assert.doesNotMatch(jobs,/Failed to fetch|WORK24_AUTH_KEY/);
-  const noKey=createApp(JSON.stringify({mainGoal:'전기기사',goalType:'job'}),{fetch:async()=>({ok:false,status:503,json:async()=>({message:'고용24 인증키가 아직 설정되지 않았어요.'})})});
-  await noKey.run('loadLiveJobs()');
-  assert.match(noKey.el('liveJobStatus').innerHTML,/인증키가 아직 설정되지 않았어요/);
-  assert.match(noKey.el('liveJobStatus').innerHTML,/WORK24_AUTH_KEY/);
-  const english=createApp(JSON.stringify({mainGoal:'전기기사',goalType:'job'}),{fetch:async()=>({ok:false,status:500,json:async()=>({message:'upstream exploded'})})});
-  await english.run('loadLiveJobs()');
-  assert.doesNotMatch(english.el('liveJobStatus').innerHTML,/upstream exploded|WORK24_AUTH_KEY/);
   const c=createApp(undefined,{fetch:offline});
   c.el('certYear').value='2026';c.el('certSearchInput').value='전기기사';
   await c.run('loadLiveCertSchedule()');
@@ -1757,27 +1705,15 @@ test('habit and schedule buttons read ids from data-id, not from inline script t
 });
 
 /* ---------- server answers: friendly Korean errors ---------- */
-test('job and exam lookups show Korean messages for HTML answers and a lost connection',async()=>{
+test('exam lookups show Korean messages for HTML answers and a lost connection',async()=>{
   const html=async()=>({ok:false,status:502,json:async()=>{throw new SyntaxError("Unexpected token '<'");}});
   const offline=async()=>{throw new TypeError('Failed to fetch');};
   for(const [fetch,expected] of [[html,/서버 응답을 읽지 못했어요/],[offline,/인터넷 연결을 확인하고 다시 시도해 주세요/]]){
-    const jobs=createApp(JSON.stringify({mainGoal:'정비 취업',goalType:'job'}),{fetch});
-    await jobs.run('loadLiveJobs()');
-    assert.match(jobs.el('liveJobStatus').innerHTML,expected);assert.doesNotMatch(jobs.el('liveJobStatus').innerHTML,/Unexpected|Failed to fetch/);
     const exam=createApp(undefined,{fetch});
     exam.el('certSearchInput').value='전기기사';
     await exam.run('loadLiveCertSchedule()');
     assert.match(exam.el('liveCertStatus').innerHTML,expected);assert.doesNotMatch(exam.el('liveCertStatus').innerHTML,/Unexpected|Failed to fetch/);
   }
-});
-
-test('job lookup still shows results and the server message for failures',async()=>{
-  const ok=createApp(JSON.stringify({mainGoal:'정비 취업',goalType:'job'}),{fetch:async()=>({ok:true,json:async()=>({source:'고용24',items:[{company:'삼천리',title:'설비정비',url:'https://example.org/1'}]})})});
-  await ok.run('loadLiveJobs()');
-  assert.match(ok.el('liveJobResults').innerHTML,/설비정비/);
-  const bad=createApp(JSON.stringify({mainGoal:'정비 취업',goalType:'job'}),{fetch:async()=>({ok:false,status:503,json:async()=>({message:'고용24 인증키가 아직 설정되지 않았어요.'})})});
-  await bad.run('loadLiveJobs()');
-  assert.match(bad.el('liveJobStatus').innerHTML,/인증키가 아직/);
 });
 
 test('fetchJson lets a cancelled request stay silent instead of showing the connection message',async()=>{

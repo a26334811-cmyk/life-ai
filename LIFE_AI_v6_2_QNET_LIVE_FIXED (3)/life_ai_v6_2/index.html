@@ -611,10 +611,9 @@ h3{font-size:16px;line-height:1.4}
   </section>
 
 
-  <section id="liveJobs" class="screen"><div class="topbar"><button class="back" aria-label="뒤로" onclick="go('jobHub')">←</button><h2>고용24 공고 조회</h2></div><p class="meta">회사명·직무 목표 기준으로 조회해요. 결과가 없으면 회사명이나 직무로 검색어를 고쳐 다시 찾아 보세요.</p><label for="liveJobKeyword"><strong>검색어</strong></label><input id="liveJobKeyword" type="text" maxlength="100" placeholder="회사명 또는 직무"><button class="btn primary" onclick="loadLiveJobs()">공고 조회</button><div id="liveJobStatus" role="status" aria-live="polite"></div><div id="liveJobResults"></div></section>
   <section id="jobHub" class="screen">
     <div class="topbar"><button class="back" aria-label="뒤로" onclick="go('opportunities')">←</button><h2>💼 취업 관리</h2></div>
-    <button class="btn secondary" onclick="go('liveJobs')">고용24 공고 조회</button><p class="meta">관심 회사와 공고를 이 기기에 저장해요. 새 공고 자동 감지·알림은 제공하지 않아요.</p>
+    <p class="meta">관심 회사와 공고를 이 기기에 저장해요. 새 공고 자동 감지·알림은 제공하지 않아요.</p>
     <details class="card"><summary>＋ 관심 회사 등록</summary>
       <div class="field"><label for="watchCompany">회사명</label><input id="watchCompany" placeholder="예: 삼천리"></div>
       <div class="field"><label for="watchUrl">공식 채용 페이지 주소 (선택)</label><input id="watchUrl" type="url" placeholder="https://"></div>
@@ -1222,7 +1221,6 @@ function go(id,mode){
   if(id==='my') renderMy();
   if(id==='journal') renderJournal();
   if(id==='jobHub') renderJobHub();
-  if(id==='liveJobs'){const k=document.getElementById('liveJobKeyword');if(k)k.value=defaultLiveJobKeyword();}
   if(id==='opportunities') filterOpportunities('all');
   if(id==='policy') renderIncomeState();
   // Move keyboard/screen-reader focus to the new screen's heading so the change is announced and Tab continues from there.
@@ -1446,7 +1444,6 @@ function renderHome(){
       <div class="dashboard-panel"><div class="card">
         <h3>💼 채용공고 관리</h3><p class="meta">지원 현황과 마감일을 확인하세요.</p>
         <button class="btn secondary" onclick="go('jobHub')">관심 회사·지원 현황</button>
-        <button class="btn ghost" onclick="go('liveJobs')">고용24 실제 공고 조회</button>
       </div></div>
       <div class="dashboard-panel"><div class="card">
         <h3>🏅 자격증·시험일정</h3>
@@ -1551,7 +1548,7 @@ function opportunityCards(){
       </div>`;
   }
   if(state.goalType==='job'){
-    return '<div class="card opportunity" data-kind="job"><span class="tag">💼 취업</span><h3>관심 회사·공고 관리</h3><p>공식 채용과 외부 사이트에서 찾은 공고를 저장해 준비하세요.</p><button class="btn primary" onclick="go(\'jobHub\')">취업 관리 열기</button><button class="btn secondary" onclick="go(\'liveJobs\')">고용24 공고 조회</button></div>';
+    return '<div class="card opportunity" data-kind="job"><span class="tag">💼 취업</span><h3>관심 회사·공고 관리</h3><p>공식 채용과 외부 사이트에서 찾은 공고를 저장해 준비하세요.</p><button class="btn primary" onclick="go(\'jobHub\')">취업 관리 열기</button></div>';
   }
   return `
     <div class="stack">
@@ -3118,7 +3115,7 @@ function goalTypeName(type){return Object.hasOwn(GOAL_TYPE_NAMES,type)?GOAL_TYPE
 function renderMy(){
   const c=document.getElementById('myContent');
   c.innerHTML=`
-    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p><p class="meta" id="myServerNotice">자격증 화면을 열거나 공고 조회·링크 읽기를 쓸 때만, 목표에서 뽑은 검색어나 붙여넣은 링크가 서버를 거쳐 고용24·Q-Net·해당 사이트로 보내져요. 이 앱은 그 내용을 따로 저장하지 않아요.</p></div>
+    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p><p class="meta" id="myServerNotice">자격증 화면을 열거나 링크 읽기를 쓸 때만, 목표에서 뽑은 자격증 이름이나 붙여넣은 링크가 서버를 거쳐 Q-Net·해당 사이트로 보내져요. 이 앱은 그 내용을 따로 저장하지 않아요.</p></div>
     <h3 class="section-title">현재 목표</h3>
     <div class="card"><strong>🎯 ${esc(state.mainGoal || '아직 목표 없음')}</strong></div>
     <h3 class="section-title">저장된 정보</h3>
@@ -3580,56 +3577,6 @@ function daysUntil(s){
   if(!LifeLogic.validDate(iso))return '';
   const n=Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(koreaToday()+'T00:00:00Z'))/86400000);
   return n<0?'마감':n===0?'오늘 마감':`D-${n}`;
-}
-let liveJobsController;
-let liveJobsRequestVersion=0;
-function defaultLiveJobKeyword(){
-  return ([state.selectedCompany,state.selectedJob].filter(Boolean).join(' ') || state.parsedGoal?.raw || state.mainGoal || '').trim();
-}
-async function loadLiveJobs(){
-  const status=document.getElementById('liveJobStatus');
-  const box=document.getElementById('liveJobResults');
-  if(!status||!box) return;
-  const input=document.getElementById('liveJobKeyword');
-  const keyword=((input?.value||'').trim()||defaultLiveJobKeyword());
-  const version=++liveJobsRequestVersion;
-  liveJobsController?.abort();
-  liveJobsController=new AbortController();
-  if(!keyword||keyword.length>100){
-    status.innerHTML='<strong>검색어를 확인해 주세요.</strong><p class="meta">회사 또는 관심 직무를 1~100자로 설정해 주세요.</p>';
-    box.innerHTML='';
-    return;
-  }
-  status.innerHTML=`<strong>⏳ 고용24에서 찾는 중…</strong><p class="meta">검색어: ${esc(keyword)}</p>`;
-  box.innerHTML='';
-  try{
-    const data=await fetchJson(`/.netlify/functions/work24-jobs?keyword=${encodeURIComponent(keyword)}`,liveJobsController.signal);
-    if(version!==liveJobsRequestVersion) return;
-    if(!data.items?.length){
-      status.innerHTML=`<strong>검색 결과가 없어요.</strong><p class="meta">고용24에 현재 등록된 공고 중 목표와 일치하는 결과를 찾지 못했어요.</p><p class="meta">검색어: ${esc(keyword)}</p><p class="meta">위 검색어 칸을 회사명이나 직무로 고쳐서 다시 조회해 보세요.</p><button class="btn secondary" onclick="loadLiveJobs()">다시 확인</button>`;
-      return;
-    }
-    status.innerHTML=`<strong>🟢 고용24 실제 데이터</strong><p class="meta">${esc(data.source)} · ${data.items.length}건 확인</p>`;
-    box.innerHTML=`<h3 class="section-title">실제 채용공고</h3><div class="stack">${
-      data.items.map((x,i)=>`
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;gap:8px"><span class="tag">${esc(x.company||'회사')}</span><strong>${esc(daysUntil(x.closeDt))}</strong></div>
-        <h3>${esc(x.title||'채용공고')}</h3>
-        <p class="meta">${esc(x.region||'지역 미정')} · ${esc(x.career||'경력 무관/미정')}</p>
-        <p><strong>지원기간</strong> ${esc(fmtDate(x.regDt))} ~ ${esc(fmtDate(x.closeDt))}</p>
-        ${safeUrl(x.url)?`<a class="btn secondary" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer">고용24에서 확인</a>`:''}
-      </div>`).join('')
-    }</div>`;
-  }catch(e){
-    if(version!==liveJobsRequestVersion||e.name==='AbortError') return;
-    if(e.name==='TimeoutError'){
-      status.innerHTML=`<strong>🟡 ${SLOW_CONNECTION_MESSAGE}</strong><p class="meta">고용24에서 15초 안에 답이 오지 않았어요.</p><button class="btn secondary" onclick="loadLiveJobs()">다시 시도</button>`;
-      return;
-    }
-    // The environment-variable hint only makes sense when the server says the key is missing (503).
-    const keyMissing=e.serverStatus===503;
-    status.innerHTML=`<strong>🟡 ${isNetworkError(e)?'인터넷 연결이 필요해요':'실데이터 연결 대기'}</strong><p class="meta">${esc(friendlyErrorMessage(e,'채용정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'))}</p>${keyMissing?'<p class="meta">Netlify 환경변수 WORK24_AUTH_KEY가 설정되어 있어야 해요.</p>':''}<button class="btn secondary" onclick="loadLiveJobs()">다시 시도</button>`;
-  }
 }
 /* Only a cert name found in a cert goal is ever used as an automatic search word; other goals are never sent to the server. */
 function certQueryName(){

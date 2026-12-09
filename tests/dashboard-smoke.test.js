@@ -9,16 +9,16 @@ test('inline application JavaScript parses',()=>{
   scripts.forEach((script,i)=>assert.doesNotThrow(()=>new vm.Script(script,{filename:'index-script-'+i+'.js'})));
 });
 test('modern blue dashboard and navigation targets exist',()=>{
-  for(const id of ['home','my','goals','calendar','jobHub','cert','liveJobs','bottomnav']){
+  for(const id of ['home','my','goals','calendar','jobHub','cert','bottomnav']){
     assert.match(html,new RegExp('id="'+id+'"'));
   }
-  for(const marker of ['dashboard-stats','dashboard-grid','exportLifeAIBackup','importLifeAIBackup','liveJobsRequestVersion']){
+  for(const marker of ['dashboard-stats','dashboard-grid','exportLifeAIBackup','importLifeAIBackup']){
     assert.ok(html.includes(marker),marker);
   }
 });
 
 test('lookup status boxes are announced to screen readers',()=>{
-  for(const id of ['liveCertStatus','liveJobStatus','postingFetchStatus']){
+  for(const id of ['liveCertStatus','postingFetchStatus']){
     const tag=html.match(new RegExp('<[a-z]+[^>]*\\bid="'+id+'"[^>]*>'));
     assert.ok(tag,id);
     assert.match(tag[0],/role="status"/,id);assert.match(tag[0],/aria-live="polite"/,id);
