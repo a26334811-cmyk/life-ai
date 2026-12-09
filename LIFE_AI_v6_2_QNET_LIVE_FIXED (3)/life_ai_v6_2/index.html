@@ -689,10 +689,21 @@ h3{font-size:16px;line-height:1.4}
   if(logic&&need.every(function(n){return logic[n]!==undefined;})){try{sessionStorage.removeItem(flag);}catch(e){}return;}
   var tried=false;
   try{tried=sessionStorage.getItem(flag)==='1';sessionStorage.setItem(flag,'1');}catch(e){}
-  if(tried)return;
+  var showError=function(){
+    /* Reloading did not help (still offline, or the files really do not match): say so instead of leaving a blank screen. */
+    if(!document.body)return;
+    var box=document.createElement('div');
+    box.setAttribute('role','alert');
+    box.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;padding:20px;background:#fff3cd;color:#3b2f00;font-size:16px;line-height:1.5;text-align:center;border-bottom:2px solid #e0b100';
+    box.innerHTML='<strong>앱 파일을 제대로 불러오지 못했어요.</strong><br>인터넷에 연결한 뒤 아래 버튼을 눌러 새로고침해 주세요. 저장된 기록은 지워지지 않아요.<br><button type="button" style="margin-top:12px;min-height:44px;padding:8px 18px;font-size:16px" onclick="location.reload()">새로고침</button>';
+    document.body.insertBefore(box,document.body.firstChild);
+  };
+  if(tried){showError();return;}
   var reload=function(){location.reload();};
-  if(typeof caches!=='undefined'&&caches.keys){
-    caches.keys().then(function(keys){return Promise.all(keys.map(function(k){return caches.open(k).then(function(c){return c.delete('logic.js',{ignoreSearch:true});});}));}).then(reload,reload);
+  /* Ask the network for a fresh logic.js first (the service worker saves it); the saved copy is only given up on
+     once a good one has arrived, so a bad network cannot leave the app with no logic.js at all. */
+  if(typeof fetch==='function'){
+    fetch('logic.js',{cache:'reload'}).then(function(r){if(r&&r.ok)reload();else showError();},showError);
   }else reload();
 })();
 </script>
@@ -2068,7 +2079,7 @@ let focusBreakDeadline=0;
 let focusBreakRemaining=0;
 function focusBreakActive(){return focusBreakInterval!==null;}
 function focusBreakStop(){
-  if(focusBreakInterval!==null)clearInterval(focusBreakInterval);
+  if(focusBreakInterval!==null)clearTimeout(focusBreakInterval);
   focusBreakInterval=null;focusBreakRemaining=0;
   if(!focusRunning&&focusRemaining<=0)focusRemaining=Number(focusSettings().minutes)*60;
 }
@@ -2076,13 +2087,19 @@ function focusBreakStart(){
   focusBreakStop();
   focusBreakDeadline=Date.now()+FOCUS_BREAK_SECONDS*1000;
   focusBreakRemaining=FOCUS_BREAK_SECONDS;
-  focusBreakInterval=setInterval(focusBreakTick,500);
+  focusBreakSchedule();
   focusUpdateUI();
+}
+/* One timeout that wakes up when the shown second changes (not a twice-a-second interval). */
+function focusBreakSchedule(){
+  const left=focusBreakDeadline-Date.now();
+  const toNextSecond=left-(Math.ceil(left/1000)-1)*1000;
+  focusBreakInterval=setTimeout(focusBreakTick,Math.max(0,toNextSecond)+5);
 }
 function focusBreakTick(){
   if(!focusBreakActive())return;
   focusBreakRemaining=Math.max(0,Math.ceil((focusBreakDeadline-Date.now())/1000));
-  if(focusBreakRemaining>0){focusUpdateUI();return;}
+  if(focusBreakRemaining>0){focusBreakSchedule();focusUpdateUI();return;}
   focusBreakStop();focusUpdateUI();
   try{if(focusSettings().alarm==='vibrate'&&navigator.vibrate)navigator.vibrate([250,150,250]);}catch(e){}
   toast('쉬는 시간이 끝났어요!');
@@ -2163,18 +2180,21 @@ function focusChangeKeepAwake(checked){
 }
 /* Two timeouts instead of a 0.5 s interval: one wakes up exactly when the shown second changes,
    one fires at the end time so the finish is not missed while the tab is throttled. */
-function focusScheduleTick(){
-  clearTimeout(focusTickTimer);clearTimeout(focusEndTimer);
+function focusScheduleTick(keepEnd){
+  clearTimeout(focusTickTimer);
   const left=focusDeadline-Date.now();
   const toNextSecond=left-(Math.ceil(left/1000)-1)*1000;
   focusTickTimer=setTimeout(focusTick,Math.max(0,toNextSecond)+5);
+  // The end timer is made once per run; the every-second tick only renews the second timer.
+  if(keepEnd&&focusEndTimer)return;
+  clearTimeout(focusEndTimer);
   focusEndTimer=setTimeout(focusTick,Math.max(0,left)+5);
 }
 function focusTick(){
   if(!focusRunning)return;
   focusRemaining=Math.max(0,Math.ceil((focusDeadline-Date.now())/1000));
   focusUpdateUI();
-  if(focusRemaining>0)focusScheduleTick();
+  if(focusRemaining>0)focusScheduleTick(true);
   if(focusRemaining===0){
     const finished={minutes:Number(focusSettings().minutes),category:focusSettings().category,completedAt:new Date(focusDeadline).toISOString(),date:LifeLogic.koreaDate(focusDeadline)};
     focusStopTimer();
@@ -2948,7 +2968,7 @@ let journalSettingsOpen=false;
 let journalReminderTimer=null;
 function journalEntries(){if(!Array.isArray(state.journal))state.journal=[];return state.journal;}
 function journalSettings(){return LifeLogic.cleanJournalSettings(state.journalSettings);}
-function journalSetSettings(patch){state.journalSettings={...journalSettings(),...patch};const saved=persistState();journalPushSyncSoon();return saved;}
+function journalSetSettings(patch){state.journalSettings={...journalSettings(),...patch};const saved=persistState();journalPushSyncSoon();journalScheduleReminder();return saved;}
 function journalMessage(){return journalSettings().message||JOURNAL_DEFAULT_MESSAGE;}
 function journalDateMap(){return new Map(journalEntries().map(e=>[e.date,e]));}
 function journalEntry(date){return LifeLogic.journalEntryOn(journalEntries(),date);}
@@ -3160,8 +3180,11 @@ async function journalReminderCheck(){
   }
   return true;
 }
+/* The once-a-minute check only runs while the app itself has to show the reminder (it is on and the server does not send it). */
 function journalScheduleReminder(){
-  clearTimeout(journalReminderTimer);
+  clearTimeout(journalReminderTimer);journalReminderTimer=null;
+  const js=journalSettings();
+  if(!js.remind||js.push)return;
   journalReminderTimer=setTimeout(()=>{journalReminderCheck();journalScheduleReminder();},60000);
 }
 /* When the reminder is switched on or its time moves, "today" is settled first so it does not fire at once for a time already gone. */
@@ -3295,7 +3318,7 @@ async function journalPushForget(){
   await Promise.race([work,new Promise(resolve=>setTimeout(resolve,4000))]);
 }
 function journalPushToggle(checked){return checked?journalPushEnable():journalPushDisable();}
-function journalRestartOnVisible(){if(typeof document.hidden!=='undefined'&&!document.hidden)journalReminderCheck();}
+function journalRestartOnVisible(){if(typeof document.hidden!=='undefined'&&!document.hidden){journalReminderCheck();journalScheduleReminder();}}
 if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',journalRestartOnVisible);
 
 const GOAL_TYPE_NAMES={job:'취업',cert:'자격증',policy:'지원사업',custom:'직접 입력'};
@@ -3868,8 +3891,18 @@ function initCertSearch(){
 const SLOW_CONNECTION_MESSAGE='연결이 느려요. 다시 시도해 주세요.';
 // Gives up after 15 seconds; a manual cancel (the optional signal) still works and is told apart by its AbortError name.
 function withTimeout(signal){
-  const timeout=AbortSignal.timeout(15000);
-  return signal?AbortSignal.any([signal,timeout]):timeout;
+  if(typeof AbortSignal.timeout==='function'&&(!signal||typeof AbortSignal.any==='function')){
+    const timeout=AbortSignal.timeout(15000);
+    return signal?AbortSignal.any([signal,timeout]):timeout;
+  }
+  // Older browsers have no AbortSignal.timeout / AbortSignal.any: build the same thing by hand.
+  const controller=new AbortController();
+  const timer=setTimeout(()=>{const e=new Error('timeout');e.name='TimeoutError';controller.abort(e);},15000);
+  if(signal){
+    if(signal.aborted){clearTimeout(timer);controller.abort(signal.reason);}
+    else signal.addEventListener('abort',()=>{clearTimeout(timer);controller.abort(signal.reason);},{once:true});
+  }
+  return controller.signal;
 }
 
 /* Browsers give English errors like "Failed to fetch" / "Load failed" when offline; show plain Korean instead. */
@@ -3891,9 +3924,10 @@ async function fetchJson(url,signal){
   try{data=await r.json();}catch(e){
     if(e.name==='TimeoutError')throw new Error(SLOW_CONNECTION_MESSAGE);
     if(e.name==='AbortError')throw e;
+    if(r.status===404){const nf=new Error('서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.');nf.serverStatus=404;nf.noRetry=true;throw nf;}
     throw new Error('서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
-  if(!r.ok){const err=new Error(data.message||'정보를 불러오지 못했어요.');err.serverStatus=r.status;if(data.needsPick)err.needsPick=true;throw err;}
+  if(!r.ok){const err=new Error(r.status===404&&!data.message?'서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.':(data.message||'정보를 불러오지 못했어요.'));err.serverStatus=r.status;if(r.status===404&&!data.message)err.noRetry=true;if(data.needsPick)err.needsPick=true;throw err;}
   return data;
 }
 let certSearchTimer, certSearchController, certScheduleController;
@@ -3928,7 +3962,7 @@ async function searchCertNames(){
       matches.innerHTML=data.items?.length?data.items.map(x=>`
         <button type="button" class="btn ghost" style="display:block;width:100%;text-align:left;margin-top:6px" data-name="${esc(x.name)}" data-code="${esc(x.code)}" onclick="chooseCert(this)">${esc(x.name)} <span class="meta">· ${esc(x.code)}</span></button>`).join(''):
         '<p class="meta">검색 결과가 없어요. 정확한 자격증 이름을 입력해 확인할 수도 있어요.</p>';
-    }catch(e){if(version===certSearchVersion&&e.name!=='AbortError') matches.innerHTML=`<p class="meta">${esc(friendlyErrorMessage(e,'종목을 검색하지 못했어요. 잠시 후 다시 시도해 주세요.'))}</p><button type="button" class="btn secondary" onclick="searchCertNames()">다시 시도</button>`;}
+    }catch(e){if(version===certSearchVersion&&e.name!=='AbortError') matches.innerHTML=`<p class="meta">${esc(friendlyErrorMessage(e,'종목을 검색하지 못했어요. 잠시 후 다시 시도해 주세요.'))}</p>${e.noRetry?'':'<button type="button" class="btn secondary" onclick="searchCertNames()">다시 시도</button>'}`;}
   },350);
 }
 function chooseCert(button){
@@ -3982,7 +4016,7 @@ async function loadLiveCertSchedule(){
       status.innerHTML=`<strong>어느 종목인지 골라 주세요.</strong><p class="meta">${esc(e.message)}</p>`;
       return;
     }
-    status.innerHTML=`<strong>시험일정을 불러오지 못했어요.</strong><p class="meta">${esc(friendlyErrorMessage(e,'잠시 후 다시 시도해 주세요.'))}</p><button class="btn secondary" onclick="loadLiveCertSchedule()">다시 시도</button>`;
+    status.innerHTML=`<strong>시험일정을 불러오지 못했어요.</strong><p class="meta">${esc(friendlyErrorMessage(e,'잠시 후 다시 시도해 주세요.'))}</p>${e.noRetry?'':'<button class="btn secondary" onclick="loadLiveCertSchedule()">다시 시도</button>'}`;
   }
 }
 

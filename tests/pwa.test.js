@@ -51,12 +51,12 @@ function loadWorker(arg){
   const state={claimed:false};
   const self={location:{origin:'https://app.example'},addEventListener:(type,fn)=>{handlers[type]=fn;},clients:{claim:async()=>{state.claimed=true;},matchAll:async()=>self.__clients,openWindow:async url=>{self.__opened=url;}},skipWaiting:async()=>{}};
   const caches={
-    open:async()=>({add:save,addAll:async urls=>{for(const url of urls)if(failing.includes(url))throw new Error('network '+url);for(const url of urls)await save(url);},put:async(req,res)=>{cache.set(req.url,res);}}),
+    open:async()=>({add:save,put:async(req,res)=>{if(typeof req==='string'){added.push(req);cache.set(req,res);}else cache.set(req.url,res);}}),
     match:async(req)=>{const key=typeof req==='string'?req:req.url;return cache.get(key)||cache.get(key.replace('https://app.example/',''))||null;},
     keys:async()=>['old-cache',(read('sw.js').match(/const CACHE\s*=\s*'([^']+)'/)||[])[1]],
     delete:async name=>{deleted.push(name);return true;}
   };
-  const context={self,caches,URL,Response:{error:()=>'ERR'},fetch:fetchImpl||(async()=>{throw new Error('offline');}),
+  const context={self,caches,URL,Response:{error:()=>'ERR'},fetch:fetchImpl||(async url=>{if(typeof url==='string'&&!failing.includes(url))return {ok:true,redirected:false,headers:{get:()=>''},clone(){return this;}};throw new Error(typeof url==='string'?'network '+url:'offline');}),
     setTimeout:(fn,ms)=>{timers.push({fn,ms,live:true});return timers.length;},
     clearTimeout:id=>{if(timers[id-1])timers[id-1].live=false;}};
   vm.createContext(context);
@@ -376,4 +376,33 @@ test('service worker does not save a Wi-Fi login page or a redirected answer in 
   await call('https://app.example/manifest.json',answer('application/json'));
   await call('https://app.example/icons/icon-192.png',answer('image/png'));
   assert.deepEqual(stored,['https://app.example/logic.js','https://app.example/index.html','https://app.example/','https://app.example/manifest.json','https://app.example/icons/icon-192.png']);
+});
+
+/* #1265 */
+test('install refuses a login page that answers an app file, and saves real answers',async()=>{
+  const page={ok:true,redirected:false,headers:{get:()=>'text/html'},clone(){return this;}};
+  const sw=loadWorker(async url=>page); // every address answers with an HTML page
+  let finished;
+  sw.handlers.install({waitUntil:p=>{finished=p;}});
+  await assert.rejects(finished,/logic\.js|manifest\.json/,'an HTML answer for logic.js/manifest.json must fail the install');
+  const redirected=loadWorker(async url=>({ok:true,redirected:true,headers:{get:()=>''},clone(){return this;}}));
+  redirected.handlers.install({waitUntil:p=>{finished=p;}});
+  await assert.rejects(finished,/could not save/);
+});
+
+/* #1248 */
+test('after one slow answer, the next requests use the saved copy at once for a while',async()=>{
+  const sw=loadWorker(()=>new Promise(()=>{}));
+  sw.cache.set('https://app.example/index.html',{marker:'old'});
+  sw.cache.set('https://app.example/logic.js',{marker:'old-logic'});
+  const first=swEvent('https://app.example/index.html');
+  sw.handlers.fetch(first);
+  assert.equal(sw.timers[sw.timers.length-1].ms,3000);
+  sw.fire();
+  await first.response;
+  const second=swEvent('https://app.example/logic.js');
+  sw.handlers.fetch(second);
+  assert.equal(sw.timers[sw.timers.length-1].ms,0,'no second 3-second wait');
+  sw.fire();
+  assert.deepEqual(await second.response,{marker:'old-logic'});
 });

@@ -5,15 +5,31 @@
    - Shows the "focus finished" notification and opens the app when it is tapped. */
 const CACHE = 'life-ai-shell-v2';
 const NETWORK_TIMEOUT_MS = 3000;
+/* After one request had to give up on a slow network, the next ones answer from the saved copy at once for this long,
+   so every file does not wait 3 seconds again. */
+const SLOW_MODE_MS = 30000;
+let slowUntil = 0;
 // Must all be saved: if one fails the install fails and the browser tries again later.
 const CORE = ['./', 'index.html', 'logic.js', 'manifest.json'];
 // Nice to have: a missing icon must not block the install.
 const OPTIONAL = ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
+/* Saves one app file, but only when the answer really is that file (see fitsRequest: a Wi-Fi login page that answers
+   200 OK for every address is refused). A required file that cannot be saved fails the install so it is tried again. */
+async function saveShellFile(cache, url, required) {
+  try {
+    const response = await fetch(url, { cache: 'reload' });
+    const pathname = new URL(url, self.location.origin + '/').pathname;
+    if (response && response.ok && fitsRequest(pathname, response)) { await cache.put(url, response); return; }
+  } catch (e) { /* handled below */ }
+  if (required) throw new Error('could not save ' + url);
+}
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(cache => cache.addAll(CORE).then(() => Promise.allSettled(OPTIONAL.map(url => cache.add(url)))))
+      .then(cache => Promise.all(CORE.map(url => saveShellFile(cache, url, true)))
+        .then(() => Promise.allSettled(OPTIONAL.map(url => saveShellFile(cache, url, false)))))
       .then(() => self.skipWaiting())
   );
 });
@@ -63,11 +79,12 @@ self.addEventListener('fetch', event => {
   let timer;
   const first = Promise.race([
     network.then(response => ({ response }), () => ({ failed: true })),
-    new Promise(resolve => { timer = setTimeout(() => resolve({ slow: true }), NETWORK_TIMEOUT_MS); })
+    new Promise(resolve => { timer = setTimeout(() => resolve({ slow: true }), Date.now() < slowUntil ? 0 : NETWORK_TIMEOUT_MS); })
   ]);
   event.waitUntil(network.catch(() => {}));
   event.respondWith(first.then(result => {
     clearTimeout(timer);
+    if (result.slow) slowUntil = Date.now() + SLOW_MODE_MS;
     if (result.response) {
       const answer = result.response;
       if (answer.ok) return answer;

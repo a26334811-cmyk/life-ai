@@ -11,8 +11,10 @@ const later=()=>new Promise(r=>setImmediate(r));
 function runLogicGuard(logicApi,opts={}){
   const guard=html.match(/<script id="logic-guard">([\s\S]*?)<\/script>/)[1];
   const store=new Map(opts.reloadedBefore?[['lifeAILogicReload','1']]:[]);
-  const log={reloads:0,deleted:[]};
+  const log={reloads:0,deleted:[],fetched:[],errors:0};
   const context={
+    fetch:async(url,o)=>{log.fetched.push([url,o&&o.cache]);if(opts.fetchFails)throw new Error('offline');return {ok:opts.fetchOk!==false};},
+    document:{body:{firstChild:null,insertBefore(box){log.errors++;log.box=box;}},createElement:()=>({setAttribute(){},style:{}})},
     sessionStorage:{getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},
     location:{reload:()=>{log.reloads++;}},
     caches:{
@@ -42,21 +44,30 @@ test('logic guard does nothing when logic.js matches the page',async()=>{
   assert.deepEqual(log.deleted,[]);
 });
 
-test('old saved logic.js: guard drops the saved copy and reloads once',async()=>{
+test('old saved logic.js: guard fetches a fresh copy first, then reloads once',async()=>{
   const {log,store}=runLogicGuard(oldLogic());
   await later();
+  assert.deepEqual(log.fetched,[['logic.js','reload']]);
   assert.equal(log.reloads,1);
-  assert.deepEqual(log.deleted,[['life-ai-shell-v1','logic.js',true],['other','logic.js',true]]);
+  assert.deepEqual(log.deleted,[],'the saved copy is not thrown away before a good one arrived');
   assert.equal(store.get('lifeAILogicReload'),'1');
 });
 
-test('guard still reloads when the cache cannot be read, and never loops',async()=>{
-  const first=runLogicGuard(oldLogic(),{failCaches:true});
+test('when the fresh copy cannot be fetched the guard shows an error screen and does not reload',async()=>{
+  const offline=runLogicGuard(oldLogic(),{fetchFails:true});
   await later();
-  assert.equal(first.log.reloads,1);
+  assert.equal(offline.log.reloads,0);
+  assert.equal(offline.log.errors,1);
+  const bad=runLogicGuard(oldLogic(),{fetchOk:false});
+  await later();
+  assert.equal(bad.log.reloads,0);assert.equal(bad.log.errors,1);
+});
+
+test('guard never loops, and shows the error screen when a second try still does not match',async()=>{
   const second=runLogicGuard(oldLogic(),{reloadedBefore:true});
   await later();
   assert.equal(second.log.reloads,0,'already retried in this tab');
+  assert.equal(second.log.errors,1,'a visible message instead of a blank screen');
   const missing=runLogicGuard(undefined);
   await later();
   assert.equal(missing.log.reloads,1,'logic.js absent entirely');

@@ -404,3 +404,50 @@ test('pressing Enter while typing Korean does not submit the quick-add or certif
   const n=(html.match(/event\.key==='Enter'&&!event\.isComposing/g)||[]).length;
   assert.ok(n>=2);
 });
+
+/* #1251 */
+test('the once-a-minute reminder check runs only when the app itself has to show the reminder',()=>{
+  const off=createApp(JSON.stringify({mainGoal:'x'}));
+  assert.equal(off.run('journalReminderTimer'),null,'reminder off: no timer');
+  const own=createApp(JSON.stringify({mainGoal:'x',journalSettings:{remind:true,time:'20:00',days:[0,1,2,3,4,5,6],push:false}}));
+  assert.notEqual(own.run('journalReminderTimer'),null,'reminder on, server not sending: timer runs');
+  const server=createApp(JSON.stringify({mainGoal:'x',journalSettings:{remind:true,time:'20:00',days:[0,1,2,3,4,5,6],push:true}}));
+  assert.equal(server.run('journalReminderTimer'),null,'the server sends it: no timer');
+  own.run("journalSetSettings({remind:false})");
+  assert.equal(own.run('journalReminderTimer'),null,'switching it off stops the timer');
+});
+
+/* #1250 */
+test('the 5-minute break counts down with one-shot timeouts, not an interval',()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}));
+  a.run('focusBreakStart()');
+  assert.equal(a.run('typeof focusBreakInterval'),'number');
+  const left0=a.run('focusBreakRemaining');
+  assert.equal(left0,300);
+  a.clock.now+=1100;
+  a.tick();
+  assert.equal(a.run('focusBreakRemaining'),299);
+  assert.ok(a.run('focusBreakActive()'),'it keeps counting');
+});
+
+/* #1247 */
+test('without AbortSignal.timeout/any the network timeout is built by hand',async()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}));
+  a.run('AbortSignal.timeout=undefined;AbortSignal.any=undefined;');
+  const signal=a.run('withTimeout()');
+  assert.equal(signal.aborted,false);
+  const user=new AbortController();
+  const joined=a.run('withTimeout')(user.signal);
+  user.abort();
+  assert.equal(joined.aborted,true,'a manual cancel still works');
+});
+
+/* #1287 */
+test('a 404 from a server function says so and offers no useless retry button',async()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}),{fetch:async()=>({ok:false,status:404,json:async()=>{throw new SyntaxError('html');}})});
+  a.el('certSearchInput').value='전기기사';
+  await a.run('loadLiveCertSchedule()');
+  const h=a.el('liveCertStatus').innerHTML;
+  assert.match(h,/서버에서 이 기능을 찾지 못했어요/);
+  assert.doesNotMatch(h,/다시 시도<\/button>/);
+});
