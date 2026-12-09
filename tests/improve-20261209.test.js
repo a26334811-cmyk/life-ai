@@ -451,3 +451,75 @@ test('a 404 from a server function says so and offers no useless retry button',a
   assert.match(h,/서버에서 이 기능을 찾지 못했어요/);
   assert.doesNotMatch(h,/다시 시도<\/button>/);
 });
+
+/* #1254 */
+test('the draft waits a little longer, but leaving the page saves it at once',()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}),{now:Date.parse('2026-05-10T03:00:00Z')});
+  a.run('journalOpen()');
+  a.el('journalText').value='막 쓰던 글';
+  a.run('journalOnInput()');
+  assert.equal(a.saved().journalDraft,undefined,'not saved yet');
+  a.run('journalSaveBeforeLeave()');
+  assert.equal(a.saved().journalDraft.text,'막 쓰던 글');
+  assert.match(html,/setTimeout\(journalAutosave,2500\)/);
+});
+
+/* #1255 */
+test('another tab changed the records while a text box is in use: wait, do not reload',()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}),{search:''});
+  a.flushTimeouts();
+  a.context.document.activeElement={tagName:'TEXTAREA',value:'쓰는 중',type:''};
+  a.run("onStateStorageEvent({key:'lifeAIPrototypeV5',newValue:'{\"habits\":[1]}',oldValue:'{}'})");
+  a.flushTimeouts();
+  assert.equal(a.reloads,0,'typing: no reload');
+  assert.ok(a.toasts.some(t=>/입력 중이라 잠시 기다려요/.test(t)));
+  a.context.document.activeElement={tagName:'BODY',value:''};
+  a.flushTimeouts();a.flushTimeouts();
+  assert.equal(a.reloads,1,'once the typing stops it reloads');
+});
+
+/* #1259 */
+test('every function named in an onclick/onchange/oninput/onkeydown attribute exists in the page',()=>{
+  const defined=new Set();
+  for(const m of html.matchAll(/(?:function\*?\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*)/g))defined.add(m[1]);
+  const skip=new Set(['if','for','while','switch','return','function','event','alert','confirm','prompt','setTimeout','history','location','stopPropagation','preventDefault','focus','blur','click','select','reload','remove','add','toggle','querySelector','getElementById','scrollIntoView','showPicker','back','test','String','Number','Boolean','parseInt','Math','JSON','Date','Array','Object','encodeURIComponent','decodeURIComponent','esc','plannerEscapeAttr']);
+  const missing=new Set();
+  for(const m of html.matchAll(/\son(?:click|change|input|keydown|keyup|toggle|submit|focus|blur)="([^"]*)"/g)){
+    const code=m[1].replace(/\$\{[^}]*\}/g,'');
+    for(const c of code.matchAll(/(^|[^.\w$])([A-Za-z_$][\w$]*)\s*\(/g)){
+      if(!skip.has(c[2])&&!defined.has(c[2]))missing.add(c[2]);
+    }
+  }
+  assert.deepEqual([...missing],[],'handlers that are not defined anywhere');
+});
+
+/* #1253 */
+test('the calendar works out posting steps and exam dates once per screen, with the same result per day',()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x',jobPostings:[{id:'j1',company:'가나',title:'정비',deadline:'2026-05-12',stage:'관심'},{id:'j2',company:'다라',title:'설비',interviewDate:'2026-05-14',stage:'준비 중'}]}),{now:Date.parse('2026-05-10T03:00:00Z')});
+  const same=JSON.parse(a.run(`JSON.stringify(['2026-05-12','2026-05-14','2026-05-15'].map(d=>[plannerForDate(d),plannerForDate(d,undefined,plannerExternalContext())]).map(([x,y])=>JSON.stringify(x)===JSON.stringify(y)))`));
+  assert.deepEqual(same,[true,true,true]);
+  assert.equal(a.run("plannerForDate('2026-05-12').length"),1);
+  assert.equal(a.run("plannerForDate('2026-05-14').length"),1);
+  assert.match(html,/const ext=plannerExternalContext\(\);\s+const dayList=/);
+});
+
+/* #1261 */
+test('past midnight: home and calendar redraw, the journal screen keeps what is being typed and still saves on its own day',()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x'}),{now:Date.parse('2026-05-10T14:00:00Z')}); // 23:00 KST on 05-10
+  a.run('journalOpen()');
+  a.el('journalText').value='자정 전에 쓰던 글';
+  const day=a.run('journalDate');
+  assert.equal(day,'2026-05-10');
+  a.run("renderHome=()=>{globalThis.homeDrawn=(globalThis.homeDrawn||0)+1;}");
+  a.context.document.querySelector=()=>({id:'journal'});
+  a.clock.now=Date.parse('2026-05-10T15:30:00Z'); // 00:30 KST on 05-11
+  a.fire('visibilitychange');
+  assert.equal(a.run('globalThis.homeDrawn||0'),0,'the journal screen is not redrawn over the typed text');
+  assert.equal(a.el('journalText').value,'자정 전에 쓰던 글');
+  a.run('journalSave()');
+  assert.equal(a.saved().journal[0].date,'2026-05-10','the text is saved on the day it was written for');
+  a.context.document.querySelector=()=>({id:'home'});
+  a.clock.now=Date.parse('2026-05-11T16:00:00Z');
+  a.fire('visibilitychange');
+  assert.equal(a.run('globalThis.homeDrawn'),1,'the home screen is redrawn once the day changes');
+});
