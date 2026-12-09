@@ -1,5 +1,6 @@
 
 const {xmlText,decodeXml}=require('./lib/xml');
+const {isOwnSite}=require('./lib/own-site');
 /* The screen gets a short message; the technical cause goes to detail and the server log. */
 const WORK24_FAIL='지금은 고용24에서 공고를 가져오지 못했어요. 잠시 뒤 다시 시도하거나 고용24 사이트에서 확인해 주세요.';
 function upstreamError(detail){
@@ -16,11 +17,7 @@ function errorBody(e){
 }
 /* Only pages of this same site may call this function: Origin or Referer must have the same host as the request. */
 function fromOwnSite(event){
-  const headers = event.headers || {};
-  const host = String(headers.host || '').toLowerCase();
-  const source = headers.origin || headers.referer;
-  if(!host || !source) return false;
-  try{ return new URL(source).host.toLowerCase() === host; }catch{ return false; }
+  return isOwnSite(event.headers);
 }
 exports.handler = async (event) => {
   if(!fromOwnSite(event)) return {statusCode:403,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:'이 앱 화면에서만 사용할 수 있어요.'})};
@@ -50,7 +47,7 @@ exports.handler = async (event) => {
       career:decodeXml(xmlText(b,'career')),
       regDt:decodeXml(xmlText(b,'regDt')),
       closeDt:decodeXml(xmlText(b,'closeDt')),
-      url:(()=>{const candidate=decodeXml(xmlText(b,'wantedInfoUrl') || xmlText(b,'wantedMobileInfoUrl'));try{const parsed=new URL(candidate);if(parsed.protocol==='http:')return candidate.replace(/^\s*http:/i,'https:');return parsed.protocol==='https:'?candidate:'';}catch{return '';}})(),
+      url:(()=>{const candidate=decodeXml(xmlText(b,'wantedInfoUrl') || xmlText(b,'wantedMobileInfoUrl'));try{const parsed=new URL(candidate.trim());if(!['http:','https:'].includes(parsed.protocol))return '';if(parsed.hostname!=='work24.go.kr'&&!parsed.hostname.endsWith('.work24.go.kr'))return '';parsed.protocol='https:';return parsed.toString();}catch{return '';}})(),
       infoSvc:decodeXml(xmlText(b,'infoSvc'))
     })).filter(x=>x.title);
     return {

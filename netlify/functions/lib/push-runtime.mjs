@@ -1,5 +1,7 @@
 /* The two outside things the push functions need, in one place so tests can swap them for fakes:
    the storage (Netlify Blobs) and the sender (web-push). Nothing here runs until a function calls it. */
+import ownSite from './own-site.js';
+
 export const hooks = { store: null, send: null, now: null };
 
 export function nowMs() {
@@ -33,8 +35,5 @@ export const json = (status, body) => new Response(JSON.stringify(body), {
 
 /* Only pages of this same site may call: Origin or Referer must have the same host as the request. */
 export function fromOwnSite(req) {
-  const host = String(req.headers.get('host') || new URL(req.url).host || '').toLowerCase();
-  const source = req.headers.get('origin') || req.headers.get('referer');
-  if (!host || !source) return false;
-  try { return new URL(source).host.toLowerCase() === host; } catch (e) { return false; }
+  return ownSite.isOwnSite(req.headers, new URL(req.url).host);
 }

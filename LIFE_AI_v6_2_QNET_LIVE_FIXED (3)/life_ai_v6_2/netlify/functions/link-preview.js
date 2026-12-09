@@ -11,6 +11,7 @@ const net = require('node:net');
 const http = require('node:http');
 const https = require('node:https');
 const { Readable } = require('node:stream');
+const { isOwnSite } = require('./lib/own-site');
 
 const MAX_BYTES = 1536 * 1024;
 const MAX_REDIRECTS = 3;
@@ -398,13 +399,7 @@ function json(status, body) {
    so a page on another site, or a plain address typed in the browser, is refused. Command-line tools can fake
    these headers, so this limits casual misuse; it is not a login. */
 function isSameOriginRequest(event) {
-  const h = {};
-  for (const [k, v] of Object.entries((event && event.headers) || {})) h[k.toLowerCase()] = String(v);
-  if (h['sec-fetch-site'] !== undefined) return h['sec-fetch-site'] === 'same-origin';
-  const host = (h['x-forwarded-host'] || h.host || '').toLowerCase();
-  const from = h.origin || h.referer;
-  if (!host || !from) return false;
-  try { return new URL(from).host.toLowerCase() === host; } catch (e) { return false; }
+  return isOwnSite(event && event.headers);
 }
 
 function createHandler(deps) {
@@ -413,7 +408,8 @@ function createHandler(deps) {
   return async function handler(event) {
     if (!isSameOriginRequest(event)) return json(403, { ok: false, message: '이 앱 안에서만 쓸 수 있는 기능이에요.' });
     const raw = String((event.queryStringParameters && event.queryStringParameters.url) || '').trim();
-    if (!raw || raw.length > 2000) return json(400, { ok: false, message: '공고 링크를 입력해 주세요.' });
+    if (!raw) return json(400, { ok: false, message: '공고 링크를 입력해 주세요.' });
+    if (raw.length > 2000) return json(400, { ok: false, message: '링크가 너무 길어요. 공고 제목과 회사는 직접 입력해 주세요.' });
     try {
       const { html, finalUrl } = await fetchPage(raw, { fetchImpl, lookupImpl, now: deps && deps.now });
       const result = parsePage(html, finalUrl);

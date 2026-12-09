@@ -222,3 +222,54 @@ test('the reminder functions are real function files, and a schedule is only set
   for(const f of ['push-subscribe.mjs','push-send.mjs','lib/push-core.js','lib/push-runtime.mjs'])assert.ok(fs.existsSync(path.join(nested,f)),'deployed copy has '+f);
   assert.doesNotMatch(fs.readFileSync(path.join(dir,'push-subscribe.mjs'),'utf8'),/schedule/,'only the sender runs on a schedule');
 });
+
+/* #1241 */
+test('a subscription whose keys have the wrong size is refused',()=>{
+  const good=SUB();
+  const b64=n=>Buffer.alloc(n,4).toString('base64url');
+  assert.ok(core.cleanSubscription(good));
+  assert.equal(core.cleanSubscription({endpoint:good.endpoint,keys:{p256dh:b64(30),auth:good.keys.auth}}),null,'short p256dh');
+  assert.equal(core.cleanSubscription({endpoint:good.endpoint,keys:{p256dh:good.keys.p256dh,auth:b64(40)}}),null,'long auth');
+  assert.equal(core.cleanSubscription({endpoint:good.endpoint,keys:{p256dh:Buffer.concat([Buffer.from([5]),Buffer.alloc(64,1)]).toString('base64url'),auth:good.keys.auth}}),null,'p256dh must start with 0x04');
+});
+
+/* #1240 #1246 #1266 */
+test('a phone that keeps failing is forgotten after 5 runs; a success clears the count; the day is marked only after sending',async()=>{
+  let mode='busy';
+  const {save,send,store,runtime}=await setup({send:async()=>{if(mode==='busy')throw Object.assign(new Error('busy'),{statusCode:503});}});
+  await save(SUB('f'),SETTINGS,'');
+  for(let i=1;i<=4;i++){
+    const r=await (await send()).json();
+    assert.equal(r.failed,1);
+    assert.equal(JSON.parse([...store.map.values()][0]).failCount,i);
+  }
+  mode='ok';
+  assert.equal((await (await send()).json()).sent,1);
+  const rec=JSON.parse([...store.map.values()][0]);
+  assert.equal(rec.failCount,0);assert.equal(rec.lastSent,TODAY);
+  const again=await setup({send:async()=>{throw Object.assign(new Error('busy'),{statusCode:503});}});
+  await again.save(SUB('g'),SETTINGS,'');
+  const key=[...again.store.map.keys()][0];
+  again.store.map.set(key,JSON.stringify({...JSON.parse(again.store.map.get(key)),failCount:4}));
+  assert.equal((await (await again.send()).json()).removed,1);
+  assert.equal(again.store.map.size,0,'the fifth failure removes it');
+});
+
+test('a run that is slow stops starting new groups and says how many it skipped',async()=>{
+  const {save,send,sent,store}=await setup();
+  for(let i=0;i<25;i++)await save(SUB('p'+i),SETTINGS,'');
+  const real=Date.now;let calls=0;
+  Date.now=()=>{calls+=1;return calls>1?real()+60000:real();};
+  let r;
+  try{r=await (await send()).json();}finally{Date.now=real;}
+  assert.ok(r.skipped>0,JSON.stringify(r));
+  assert.ok(r.checked<25);
+  assert.equal(store.map.size,25);
+});
+
+/* #1244 */
+test('the push functions trust the browser sec-fetch-site header first',async()=>{
+  const {call}=await setup();
+  assert.equal((await call({},{method:'GET',headers:{'sec-fetch-site':'cross-site'}})).status,403);
+  assert.notEqual((await call({},{method:'GET',headers:{'sec-fetch-site':'same-origin',origin:'https://evil.example'}})).status,403);
+});

@@ -16,7 +16,7 @@ function setup(responder){
   handler.raw=raw;
   return handler;
 }
-const thisYear=String(new Date().getFullYear());
+const thisYear=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric'}).format(new Date());
 const qual=(code,name)=>`<item><jmcd>${code}</jmcd><jmfldnm>${name}</jmfldnm><qualgbcd>T</qualgbcd></item>`;
 test('search reads all pages and normalizes spaces',async()=>{
   const pages=[];
@@ -34,7 +34,7 @@ test('종목 목록 요청(http)에는 인증키를 싣지 않고, 시험일정(
     ?`<response><totalCount>1</totalCount>${qual('1150','전기기사')}</response>`
     :`<response><header><resultCode>00</resultCode></header><body><totalCount>0</totalCount></body></response>`;});
   await handler({queryStringParameters:{mode:'search',q:'전기'}});
-  await handler({queryStringParameters:{name:'전기기사',year:'2026'}});
+  await handler({queryStringParameters:{name:'전기기사',year:thisYear}});
   const list=seen.filter(u=>u.hostname==='openapi.q-net.or.kr');
   const sched=seen.filter(u=>u.hostname==='apis.data.go.kr');
   assert.ok(list.length>=1&&sched.length>=1);
@@ -67,7 +67,7 @@ test('selected code produces events and removes duplicate rounds',async()=>{
 test('dates that are not on the calendar are dropped from events',async()=>{
   const item='<item><implYy>2026</implYy><description>정기 1회</description><docRegStartDt>20260230</docRegStartDt><docRegEndDt>20260305</docRegEndDt><docExamStartDt>20261345</docExamStartDt><pracExamStartDt>20260420</pracExamStartDt><pracExamEndDt>20260431</pracExamEndDt></item>';
   const handler=setup(()=>`<response><totalCount>1</totalCount>${item}</response>`);
-  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}});
+  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}});
   assert.equal(result.statusCode,200);
   const data=JSON.parse(result.body);
   assert.deepEqual(data.items.map(e=>e.type),['실기시험']);
@@ -82,7 +82,7 @@ test('dates that are not on the calendar are skipped',async()=>{
     +'<pracExamStartDt>20260229</pracExamStartDt>'                                   // 2026 is not a leap year
     +'<pracPassDt>20260520</pracPassDt></item>';
   const handler=setup(()=>`<response><totalCount>1</totalCount>${item}</response>`);
-  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}});
+  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}});
   assert.equal(result.statusCode,200);
   const events=JSON.parse(result.body).items;
   assert.deepEqual(events.map(e=>[e.label,e.startDate,e.endDate]),[
@@ -93,7 +93,7 @@ test('dates that are not on the calendar are skipped',async()=>{
 const round=(name,reg,exam)=>`<item><implYy>2026</implYy><description>${name}</description><docRegStartDt>${reg[0]}</docRegStartDt><docRegEndDt>${reg[1]}</docRegEndDt><docExamStartDt>${exam}</docExamStartDt></item>`;
 const scheduleOf=async(...items)=>{
   const handler=setup(()=>`<response><totalCount>${items.length}</totalCount>${items.join('')}</response>`);
-  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}});
+  const result=await handler({queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}});
   assert.equal(result.statusCode,200);
   return JSON.parse(result.body);
 };
@@ -162,14 +162,14 @@ test('Q-Net HTTP errors and network failures also get the short screen message',
   process.env.DATA_GO_KR_SERVICE_KEY='test';
   global.fetch=async()=>({ok:false,status:500,text:async()=>'boom'});
   let handler=require(path).handler;
-  let body=JSON.parse((await handler({headers:{host:'app.example',referer:'https://app.example/'},queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}})).body);
+  let body=JSON.parse((await handler({headers:{host:'app.example',referer:'https://app.example/'},queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}})).body);
   assert.match(body.message,/잠시 뒤 다시 시도/);
   assert.doesNotMatch(body.message,/500/);
   assert.match(body.detail,/500/);
   delete require.cache[path];
   global.fetch=async()=>{throw new TypeError('fetch failed');};
   handler=require(path).handler;
-  body=JSON.parse((await handler({headers:{host:'app.example',referer:'https://app.example/'},queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}})).body);
+  body=JSON.parse((await handler({headers:{host:'app.example',referer:'https://app.example/'},queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}})).body);
   assert.match(body.message,/잠시 뒤 다시 시도/);
   assert.doesNotMatch(body.message,/fetch failed/);
 });
@@ -222,7 +222,7 @@ test('different round names stay separate even when the dates are identical',asy
 
 /* ---------- key, quota and server errors (#56) ---------- */
 const errorXml=(code,msg)=>`<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>${msg}</returnAuthMsg><returnReasonCode>${code}</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>`;
-const scheduleQuery={queryStringParameters:{name:'전기기사',code:'1150',year:'2026'}};
+const scheduleQuery={queryStringParameters:{name:'전기기사',code:'1150',year:thisYear}};
 const searchQuery={queryStringParameters:{mode:'search',q:'전기'}};
 const failure=async(handler,query)=>{
   const result=await handler(query);

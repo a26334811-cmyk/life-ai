@@ -42,6 +42,7 @@ export default async (req) => {
     await store.setJSON(id, record);
     return json(200, { ok: true });
   } catch (e) {
+    console.error('[push-subscribe]', e && e.name, e && e.statusCode);
     return json(500, { message: '알림 설정을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.' });
   }
 };

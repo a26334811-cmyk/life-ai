@@ -43,6 +43,10 @@ function cleanSubscription(raw) {
   if (!isPlain(raw) || !validEndpoint(raw.endpoint) || !isPlain(raw.keys)) return null;
   const key = (value, max) => (typeof value === 'string' && value.length >= 8 && value.length <= max && /^[A-Za-z0-9_-]+={0,2}$/.test(value) ? value : '');
   const p256dh = key(raw.keys.p256dh, 200), auth = key(raw.keys.auth, 100);
+  /* A real phone key is 65 bytes starting with 0x04, and the auth secret is 16 bytes. Anything else could never be sent to. */
+  const bytes = (value) => Buffer.from(String(value).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+  if (p256dh && (bytes(p256dh).length !== 65 || bytes(p256dh)[0] !== 4)) return null;
+  if (auth && bytes(auth).length !== 16) return null;
   return p256dh && auth ? { endpoint: raw.endpoint, keys: { p256dh, auth } } : null;
 }
 

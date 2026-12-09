@@ -18,7 +18,11 @@ test('parses jobs and blocks unsafe URLs',async()=>{
   const {items}=JSON.parse(result.body);
   assert.equal(items.length,2);
   assert.equal(items[0].url,'');
-  assert.equal(items[1].url,'https://example.org/job');
+  assert.equal(items[1].url,'','a link outside work24.go.kr is dropped');
+  const ok=setup('<wantedRoot><wanted><title>가</title><wantedInfoUrl>http://www.work24.go.kr/x?a=1</wantedInfoUrl></wanted><wanted><title>나</title><wantedInfoUrl>https://evilwork24.go.kr.example/x</wantedInfoUrl></wanted></wantedRoot>');
+  const okItems=JSON.parse((await ok({queryStringParameters:{keyword:'a'}})).body).items;
+  assert.equal(okItems[0].url,'https://www.work24.go.kr/x?a=1');
+  assert.equal(okItems[1].url,'');
 });
 test('reads fields that carry attributes and CDATA text (shared XML helper)',async()=>{
   const handler=setup('<wantedRoot><wanted><title lang="ko"><![CDATA[설비 &amp; 정비]]></title><company type="x">A</company></wanted></wantedRoot>');
@@ -136,4 +140,22 @@ test('http result links are upgraded to https',async()=>{
   const handler=setup('<wantedRoot><wanted><title>정비</title><wantedInfoUrl>http://www.work24.go.kr/wk/a/b/1200/dtlEmpDetail.do?wantedAuthNo=K1</wantedInfoUrl></wanted></wantedRoot>');
   const {items}=JSON.parse((await handler({queryStringParameters:{keyword:'정비'}})).body);
   assert.equal(items[0].url,'https://www.work24.go.kr/wk/a/b/1200/dtlEmpDetail.do?wantedAuthNo=K1');
+});
+
+/* #1257 */
+test('a network failure or timeout becomes a plain 502 message',async()=>{
+  for(const name of ['TypeError','TimeoutError']){
+    const handler=setup('');
+    global.fetch=async()=>{const e=new Error('boom');e.name=name;throw e;};
+    const r=await handler({queryStringParameters:{keyword:'a'}});
+    assert.equal(r.statusCode,502);
+    assert.match(JSON.parse(r.body).message,/가져오지 못했어요/);
+  }
+});
+/* #1244 */
+test('the browser sec-fetch-site header decides before Origin or Referer',async()=>{
+  const handler=setup('<wantedRoot></wantedRoot>');
+  const query={queryStringParameters:{keyword:'a'}};
+  assert.equal((await handler.raw({...query,headers:{host:'app.example','sec-fetch-site':'cross-site',origin:'https://app.example'}})).statusCode,403);
+  assert.notEqual((await handler.raw({...query,headers:{host:'app.example','sec-fetch-site':'same-origin'}})).statusCode,403);
 });

@@ -1,4 +1,5 @@
 const {xmlText,decodeXml}=require('./lib/xml');
+const {isOwnSite}=require('./lib/own-site');
 function normalizeServiceKey(raw){
   try { return decodeURIComponent(raw); } catch { return raw; }
 }
@@ -164,11 +165,7 @@ async function fetchOfficialSchedule(key, qual, year){
 }
 /* Only pages of this same site may call this function: Origin or Referer must have the same host as the request. */
 function fromOwnSite(event){
-  const headers=event.headers||{};
-  const host=String(headers.host||'').toLowerCase();
-  const source=headers.origin||headers.referer;
-  if(!host||!source) return false;
-  try{ return new URL(source).host.toLowerCase()===host; }catch{ return false; }
+  return isOwnSite(event.headers);
 }
 // The year picker offers last year, this year and next year (Korea time).
 function allowedYears(){

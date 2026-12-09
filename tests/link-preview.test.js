@@ -327,3 +327,12 @@ test('one read has a single time limit for all its redirects together (#827)',as
   assert.match(body.message,/응답하지 않아요/);
   assert.ok(requests<=3,'stops when the total time is used up, not after 4 slow hops ('+requests+')');
 });
+
+/* #1245 */
+test('a link that is too long gets its own message, not "enter a link"',async()=>{
+  const r=await call('https://example.com/'+'a'.repeat(2100),async()=>{throw new Error('no fetch');});
+  assert.equal(r.status,400);
+  assert.match(r.body.message,/너무 길어요/);
+  const empty=await call('',async()=>{throw new Error('no fetch');});
+  assert.match(empty.body.message,/입력해 주세요/);
+});
