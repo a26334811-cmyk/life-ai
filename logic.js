@@ -1108,7 +1108,75 @@
     return !journalEntryOn(entries, today);
   }
 
+  /* ---------- 공휴일 (Korean public holidays, for the calendar) ----------
+     Fixed-date holidays follow the rules; the lunar ones (설날·부처님오신날·추석) and one-off election days cannot be
+     computed from the rules, so they are listed per year (HOLIDAY_YEARS). Dates are the Korean (KST) lunar calendar:
+     it differs by a day from the Chinese one in some years (2028 설날 is Jan 27, not Jan 26).
+     Substitute days (대체공휴일): a holiday that falls on a weekend or on another holiday earns the next free weekday.
+     설날·추석 only count a Sunday (a Saturday alone earns nothing); 신정·현충일 earn none.
+     노동절(5/1) and 제헌절(7/17) are public holidays from 2026. Sources: 인사혁신처 공휴일 규정, 우주항공청 월력요항. */
+  const HOLIDAY_YEARS = { from: 2025, to: 2030 };
+  const LUNAR_HOLIDAYS = {
+    seol:    { 2025: '2025-01-29', 2026: '2026-02-17', 2027: '2027-02-07', 2028: '2028-01-27', 2029: '2029-02-13', 2030: '2030-02-03' },
+    buddha:  { 2025: '2025-05-05', 2026: '2026-05-24', 2027: '2027-05-13', 2028: '2028-05-02', 2029: '2029-05-20', 2030: '2030-05-09' },
+    chuseok: { 2025: '2025-10-06', 2026: '2026-09-25', 2027: '2027-09-15', 2028: '2028-10-03', 2029: '2029-09-22', 2030: '2030-09-12' }
+  };
+  const ONE_OFF_HOLIDAYS = {
+    '2025-01-27': '임시공휴일', '2025-06-03': '대통령 선거일', '2026-06-03': '지방선거일', '2028-04-12': '국회의원 선거일'
+  };
+  const holidayYearCache = new Map();
+  function weekdayOfDate(date) { return new Date(date + 'T12:00:00Z').getUTCDay(); }
+  function holidaysOfYear(year) {
+    if (holidayYearCache.has(year)) return holidayYearCache.get(year);
+    const names = new Map();   // date -> [names]
+    const earns = new Map();   // date -> 'any' (weekend or overlap earns a substitute) | 'sunday' (only a Sunday does)
+    const put = (date, name, rule) => {
+      if (!names.has(date)) names.set(date, []);
+      names.get(date).push(name);
+      if (rule && earns.get(date) !== 'any') earns.set(date, rule);
+    };
+    const mmdd = (m, d) => year + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    put(mmdd(1, 1), '신정');
+    put(mmdd(3, 1), '삼일절', 'any');
+    if (year >= 2026) put(mmdd(5, 1), '노동절', 'any');
+    put(mmdd(5, 5), '어린이날', 'any');
+    put(mmdd(6, 6), '현충일');
+    if (year >= 2026) put(mmdd(7, 17), '제헌절', 'any');
+    put(mmdd(8, 15), '광복절', 'any');
+    put(mmdd(10, 3), '개천절', 'any');
+    put(mmdd(10, 9), '한글날', 'any');
+    put(mmdd(12, 25), '성탄절', 'any');
+    if (LUNAR_HOLIDAYS.buddha[year]) put(LUNAR_HOLIDAYS.buddha[year], '부처님오신날', 'any');
+    for (const [key, label] of [['seol', '설날'], ['chuseok', '추석']]) {
+      const day = LUNAR_HOLIDAYS[key][year];
+      if (!day) continue;
+      put(dateOffset(day, -1), label + ' 연휴', 'sunday');
+      put(day, label, 'sunday');
+      put(dateOffset(day, 1), label + ' 연휴', 'sunday');
+    }
+    for (const [date, name] of Object.entries(ONE_OFF_HOLIDAYS)) if (date.slice(0, 4) === String(year)) put(date, name);
+    // one substitute day for each date that needs one (two holidays on the same day still earn only one)
+    const anchors = [...earns.keys()].filter(date => {
+      const weekday = weekdayOfDate(date);
+      return names.get(date).length > 1 || weekday === 0 || (earns.get(date) === 'any' && weekday === 6);
+    }).sort();
+    for (const anchor of anchors) {
+      let day = dateOffset(anchor, 1);
+      while (weekdayOfDate(day) === 0 || weekdayOfDate(day) === 6 || names.has(day)) day = dateOffset(day, 1);
+      if (day.slice(0, 4) === String(year)) names.set(day, ['대체공휴일']);
+    }
+    const result = new Map([...names].map(([date, list]) => [date, list.join(' · ')]));
+    holidayYearCache.set(year, result);
+    return result;
+  }
+  // The holiday's name for a YYYY-MM-DD date ('' when it is an ordinary day or not a valid date).
+  function holidayName(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return '';
+    return holidaysOfYear(Number(date.slice(0, 4))).get(date) || '';
+  }
+
   const api = {
+    HOLIDAY_YEARS, holidayName,
     JOURNAL_MOODS, JOURNAL_TEXT_MAX, journalMood, cleanJournalEntries, journalEntryOn, journalStreak, journalStats, cleanJournalSettings, journalReminderDue,
     GOAL_FIELDS, MAX_GOALS, goalCount, canAddGoal, snapshotGoal, applyGoal, parkActiveGoal, restoreParkedGoal,
     switchGoal, removeGoal, goalList, findGoalByTitle, swipeDirection, stepTab,
