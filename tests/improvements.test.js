@@ -114,7 +114,7 @@ test('overdue card lists unfinished one-time entries from the last 14 days only'
   a.run('renderCalendar()');
   const html=a.el('calendarContent').innerHTML;
   assert.match(html,/밀린 일정/);
-  assert.match(html,/data-id="y" onclick="plannerToggle\(this\.dataset\.id,'2026-05-09'\)"/);
+  assert.match(html,/data-id="y"[^>]*onclick="plannerToggle\(this\.dataset\.id,'2026-05-09'\)"/);
   assert.match(html,/plannerGoToDate\('2026-05-09'\)/);
   assert.doesNotMatch(html,/plannerToggle\('tooold'/);
 });

@@ -38,7 +38,7 @@
     .app{
       width:min(430px,100%);min-height:100vh;margin:0 auto;background:#fff;
       position:relative;box-shadow:0 0 30px rgba(15,76,129,.08);
-      padding-bottom:calc(160px + env(safe-area-inset-bottom,0px));
+      padding-bottom:calc(108px + env(safe-area-inset-bottom,0px));
     }
     .screen{display:none;padding:24px 20px 36px}
     .screen.active{display:block}
@@ -84,7 +84,7 @@
     .event{display:flex;gap:12px}
     .dot{width:10px;height:10px;background:var(--primary);border-radius:50%;margin-top:6px;flex:0 0 auto}
     .bottomnav{
-      position:fixed;bottom:calc(52px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+      position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);
       width:min(430px,100%);height:72px;background:#fff;
       border-top:1px solid var(--line);display:none;grid-template-columns:repeat(5,1fr);
       z-index:20;
@@ -96,7 +96,7 @@
     .bottomnav button.active{color:var(--primary)}
     .navicon{display:block;font-size:21px;margin-bottom:4px}
     .toast{
-      position:fixed;left:50%;bottom:calc(138px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);
+      position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);
       width:min(390px,calc(100% - 36px));background:#17324a;color:#fff;padding:13px 16px;border-radius:14px;
       opacity:0;pointer-events:none;transition:.25s;z-index:30;font-size:14px;
     }
@@ -104,10 +104,10 @@
     .save-fail-banner{position:fixed;top:0;left:0;right:0;z-index:55;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#b3261e;color:#fff;font-size:14px;font-weight:700}
     .save-fail-banner[hidden]{display:none}
     .save-fail-banner button{border:0;border-radius:10px;padding:8px 12px;background:#fff;color:#b3261e;font-weight:800;cursor:pointer}
-    .update-banner{position:fixed;left:50%;bottom:calc(196px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(390px,calc(100% - 36px));min-height:48px;border:0;border-radius:14px;background:#1763db;color:#fff;font:inherit;font-size:14px;font-weight:700;padding:12px 16px;cursor:pointer;z-index:31;box-shadow:0 6px 18px rgba(23,99,219,.3)}
+    .update-banner{position:fixed;left:50%;bottom:calc(144px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(390px,calc(100% - 36px));min-height:48px;border:0;border-radius:14px;background:#1763db;color:#fff;font:inherit;font-size:14px;font-weight:700;padding:12px 16px;cursor:pointer;z-index:31;box-shadow:0 6px 18px rgba(23,99,219,.3)}
     .update-banner[hidden]{display:none}
-    .ui-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,32,48,.45)}
-    .ui-modal-box{width:min(420px,100%);background:#fff;border-radius:20px;padding:22px 20px 16px;box-shadow:0 18px 50px rgba(15,32,48,.28)}
+    .ui-modal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));background:rgba(15,32,48,.45)}
+    .ui-modal-box{width:min(420px,100%);max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;background:#fff;border-radius:20px;padding:22px 20px 16px;box-shadow:0 18px 50px rgba(15,32,48,.28)}
     .ui-modal-box h3{margin:0 0 8px;font-size:17px}
     .ui-modal-box p{margin:0 0 14px;line-height:1.55;white-space:pre-line}
     .ui-modal-box input{width:100%;box-sizing:border-box;margin:0 0 14px;padding:12px;border:1px solid #cdd8e3;border-radius:12px;font:inherit}
@@ -200,7 +200,7 @@
     .soft-overview-copy{flex:1;min-width:0}
     .soft-overview-copy strong{display:block;font-size:15px;line-height:1.4}
     .soft-overview-copy .meta{display:block;line-height:1.4;overflow-wrap:anywhere}
-    .soft-overview-action{flex:0 0 auto;border:0;border-radius:12px;background:#edf4f9;color:var(--primary);font-size:12px;font-weight:750;padding:9px 11px;cursor:pointer}
+    .soft-overview-action{flex:0 0 auto;min-height:44px;min-width:56px;border:0;border-radius:12px;background:#edf4f9;color:var(--primary);font-size:13px;font-weight:750;padding:9px 12px;cursor:pointer}
     .soft-overview details{border-top:1px solid var(--line);padding:10px 0 3px}
     .soft-overview summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:700;padding:3px 0}
     .soft-overview .dashboard-stats{margin:12px 0 4px}
@@ -222,7 +222,8 @@
 .planner-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .planner-day{min-height:75px;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);text-align:left;cursor:pointer;min-width:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .planner-day.selected{background:#e8f1ff}
-.planner-day.other{background:#f1f3f5;border-color:#e6e9ed;color:#8b97a5}
+.planner-day.other{background:#f1f3f5;border-color:#e6e9ed;color:#7a8694}
+.planner-day.other .dot,.planner-day.other .dot-count,.planner-day.other .dot-more{color:#5f6c7b}
 .planner-day.other.selected{background:#e8f1ff}
 .planner-day .dot{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
 .planner-day .dot-count{display:none;margin-top:3px;font-size:13px;font-weight:700;color:var(--primary)}
@@ -339,7 +340,7 @@
 .insights-day.selected{outline:2px solid var(--primary);outline-offset:2px}
 .insights-period{margin:6px 0 12px}
 .insights-details{margin-top:10px;font-size:12px;color:var(--muted)}
-.insights-details summary{cursor:pointer;list-style-position:inside}
+.insights-details summary{cursor:pointer;list-style-position:inside;font-size:14px;min-height:44px;display:flex;align-items:center}
 #progressInsights .planner-grid{margin-bottom:8px}
 #progressInsights .planner-grid strong{font-size:clamp(17px,4vw,24px)}
 
@@ -373,8 +374,8 @@ h3{font-size:16px;line-height:1.4}
 .planner-weekday.sun,.planner-day.d-red strong{color:#bf1f1f}
 .planner-weekday.sat,.planner-day.d-blue strong{color:#1d4ed8}
 .planner-day.d-red .pd-hol{color:#bf1f1f}
-.planner-day.other.d-red strong,.planner-day.other.d-red .pd-hol{color:#c9a9a9}
-.planner-day.other.d-blue strong{color:#a9b5c9}
+.planner-day.other.d-red strong,.planner-day.other.d-red .pd-hol{color:#bd9b9b}
+.planner-day.other.d-blue strong{color:#8f9fbd}
 .planner-day .pd-hol{display:none;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 @media(min-width:521px){.planner-day .pd-hol{display:block}}
 .holiday-note{margin:2px 0 8px;color:#bf1f1f;font-weight:600;font-size:14px}
@@ -382,6 +383,8 @@ h3{font-size:16px;line-height:1.4}
 .planner-day.today strong,.planner-day.today.d-red strong,.planner-day.today.d-blue strong,.planner-day.today.other strong{background:var(--primary);color:#fff}
 .insights-day{border-radius:7px}
 #progressInsights .planner-grid strong{font-weight:800;letter-spacing:-.03em}
+/* the quick-add box looks like the other input boxes */
+#plannerQuickTitle{display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:14px;border:1px solid var(--line);border-radius:14px;font-size:16px}
 .recovery-choices{background:#f0f3f8;border-radius:11px;padding:4px;gap:3px}
 .recovery-choices button.btn{border-radius:8px;box-shadow:none;background:transparent;color:#637083}
 .recovery-choices button.btn.primary{background:#fff;color:#1763db;box-shadow:0 1px 5px rgba(30,55,85,.08)}
@@ -398,7 +401,7 @@ h3{font-size:16px;line-height:1.4}
 #focusPanel .focus-options label{display:flex;flex-direction:column;align-items:stretch;gap:5px;font-size:12px;color:var(--muted);min-width:0}
 #focusPanel .focus-options select{width:100%;min-width:0;padding:10px 8px;font-size:13px;background:var(--card);color:var(--text)}
 #focusPanel .focus-more{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
-#focusPanel .focus-more summary{font-size:12px;color:var(--muted);cursor:pointer}
+#focusPanel .focus-more summary{font-size:14px;color:var(--muted);cursor:pointer;min-height:44px;display:flex;align-items:center}
 #focusPanel .focus-alarm-options{grid-template-columns:minmax(0,1fr);max-width:240px}
 #focusPanel .focus-more p.meta{font-size:12px;margin:8px 0}
 
@@ -415,13 +418,13 @@ h3{font-size:16px;line-height:1.4}
 .habit-row{align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:5px 0}
 .habit-row .check{border:0;padding:10px 0}
 .habit-row p.meta{margin:0 0 8px 30px}
-.habit-row .habit-yesterday{width:auto;display:inline;padding:2px 8px;font-size:12px}
+.habit-row .habit-yesterday{width:auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;font-size:13px}
 .habit-row .habit-remove{width:auto;min-width:58px;min-height:44px;padding:8px 14px;font-size:12px;color:var(--muted)}
 .habit-row .habit-rest{width:auto;min-width:58px;min-height:44px;padding:8px 14px;font-size:12px}
 #quickPosting{margin:12px 0}
 .posting-steps{margin:12px 0}.posting-step{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}.posting-step .btn{width:auto;min-height:44px}.posting-step-add{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.posting-step-add input{width:100%;padding:12px;border:1px solid var(--line,#dfe6f0);border-radius:12px;font:inherit}.posting-step-add .btn{grid-column:1/-1}
 .habit-add,.focus-history-more{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
-.focus-history-more summary{color:var(--muted);font-size:13px;cursor:pointer}
+.focus-history-more summary{color:var(--muted);font-size:14px;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .habit-add summary{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:11px;background:#eef3fb;color:#245ba5;font-size:15px;font-weight:700;cursor:pointer;list-style:none}
 .habit-add summary::-webkit-details-marker{display:none}
 .habit-add .planner-form{margin-top:12px}
@@ -595,7 +598,7 @@ h3{font-size:16px;line-height:1.4}
       <label for="certSearchInput"><strong>🔎 자격증 종목 검색</strong></label>
       <p class="meta">이름 일부를 입력하고 목록에서 종목을 선택하세요. 예: 설비보전, 전기, 산업안전</p>
       <p class="meta">Q-Net(한국산업인력공단)에서 시험을 보는 국가자격만 찾을 수 있어요. 토익처럼 다른 곳에서 보는 시험은 일정 탭에 직접 적어 주세요.</p>
-      <input id="certSearchInput" type="search" autocomplete="off" placeholder="자격증 이름 입력" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px" oninput="searchCertNames()" onkeydown="if(event.key==='Enter'){event.preventDefault();loadLiveCertSchedule()}">
+      <input id="certSearchInput" type="search" autocomplete="off" placeholder="자격증 이름 입력" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px" oninput="searchCertNames()" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();loadLiveCertSchedule()}">
       <div id="certSearchMatches" aria-live="polite"></div>
       <div class="field"><label for="certYear">시행년도</label><select id="certYear" onchange="loadLiveCertSchedule()"></select></div>
       <button class="btn secondary" style="margin-top:12px" onclick="loadLiveCertSchedule()">시험일정 확인</button>
@@ -1543,9 +1546,9 @@ function renderHome(){
     <div class="backup-nudge-slot">${backupNudgeHTML()}</div>
     ${journalHomeCardHTML()}
     <div class="soft-overview" aria-label="내 생활 요약">
-      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">📅</span><div class="soft-overview-copy"><strong>${nextEvent?esc(nextEvent.when):'다가오는 시험 확인'}</strong><span class="meta">${nextEvent?esc(nextEvent.name):'시험 일정은 Q-Net에서 확인할 수 있어요'}</span></div><button class="soft-overview-action" onclick="go('cert')" aria-label="시험 일정 보기">보기</button></div>
-      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">🎯</span><div class="soft-overview-copy"><strong>목표 진행 ${progress}%</strong><span class="meta">${state.goalType==='job'&&!taskTotal?'공고를 저장해 보세요':`${completed} / ${taskTotal}단계 완료`}</span></div><button class="soft-overview-action" onclick="go('goals')" aria-label="내 목표 보기">보기</button></div>
-      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">💼</span><div class="soft-overview-copy"><strong>저장한 공고 ${jobs.length}건</strong><span class="meta">관심 회사 ${(Array.isArray(state.watchCompanies)?state.watchCompanies:[]).length}곳 · 관심 자격증 ${favorites.length}개</span>${homeNextDeadlinesHTML(jobs)}</div><button class="soft-overview-action" onclick="go('jobHub')" aria-label="채용공고 관리 보기">관리</button></div>
+      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">📅</span><div class="soft-overview-copy"><strong>${nextEvent?esc(nextEvent.when):'다가오는 시험 확인'}</strong><span class="meta">${nextEvent?esc(nextEvent.name):'시험 일정은 Q-Net에서 확인할 수 있어요'}</span></div><button class="soft-overview-action" onclick="go('cert')" aria-label="시험 일정 보기">시험 보기</button></div>
+      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">🎯</span><div class="soft-overview-copy"><strong>목표 진행 ${progress}%</strong><span class="meta">${state.goalType==='job'&&!taskTotal?'공고를 저장해 보세요':`${completed} / ${taskTotal}단계 완료`}</span></div><button class="soft-overview-action" onclick="go('goals')" aria-label="내 목표 보기">목표 보기</button></div>
+      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">💼</span><div class="soft-overview-copy"><strong>저장한 공고 ${jobs.length}건</strong><span class="meta">관심 회사 ${(Array.isArray(state.watchCompanies)?state.watchCompanies:[]).length}곳 · 관심 자격증 ${favorites.length}개</span>${homeNextDeadlinesHTML(jobs)}</div><button class="soft-overview-action" onclick="go('jobHub')" aria-label="채용공고 관리 보기">공고 관리</button></div>
     </div>
     ${goalProgressListHTML()}
     ${homeTodayHTML()}
@@ -2660,7 +2663,7 @@ function plannerOverdueHTML(){
   if(!list.length)return '';
   return `<div class="card" id="overduePanel"><h3>⏳ 밀린 일정</h3>
     <p class="meta">최근 14일 안에 끝내지 못한 일정이에요. 괜찮아요, 하나씩 정리해 봐요.</p>
-    ${list.map(e=>`<div class="planner-item"><div><strong>${esc(e.title)}</strong><p class="meta">${esc(e.date)} · ${esc(e.time||'종일')}</p></div><div><button class="btn ghost" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerToggle(this.dataset.id,'${esc(e.date)}')">✓ 완료</button><button class="btn ghost" onclick="plannerGoToDate('${esc(e.date)}')">날짜로 이동</button></div></div>`).join('')}
+    ${list.map(e=>`<div class="planner-item"><div><strong>${esc(e.title)}</strong><p class="meta">${esc(e.date)} · ${esc(e.time||'종일')}</p></div><div><button class="btn ghost" data-id="${plannerEscapeAttr(e.id)}" aria-label="${esc(e.title)} 완료로 표시" onclick="plannerToggle(this.dataset.id,'${esc(e.date)}')">✓ 완료</button><button class="btn ghost" aria-label="${esc(e.title)} ${esc(e.date)}로 이동" onclick="plannerGoToDate('${esc(e.date)}')">날짜로 이동</button></div></div>`).join('')}
   </div>`;
 }
 /* Next occurrence of each high-priority item that is still open. Repeating items are looked up over the next 31 days
@@ -2859,7 +2862,7 @@ function renderCalendarNow(){
       ${PLANNER_TAB_LABELS.map(([tab,label])=>`<button type="button" role="tab" id="plannerTab-${tab}" data-tab="${tab}" aria-selected="${plannerActiveTab===tab}" aria-controls="plannerPanel-${tab}" tabindex="${plannerActiveTab===tab?0:-1}" onclick="plannerSwitchTab('${tab}')" onkeydown="plannerTabKey(event,'${tab}')">${label}</button>`).join('')}
     </div>
     <section class="planner-tabpanel" id="plannerPanel-today" data-tab="today" role="tabpanel" aria-labelledby="plannerTab-today" ${plannerActiveTab==='today'?'':'hidden'}>
-      <div class="card"><label class="wide">오늘 할 일 바로 추가<input id="plannerQuickTitle" maxlength="120" placeholder="예: 자기소개서 한 문단 쓰기" onkeydown="if(event.key==='Enter'){event.preventDefault();plannerQuickAdd();}"></label>
+      <div class="card"><label class="wide">오늘 할 일 바로 추가<input id="plannerQuickTitle" maxlength="120" placeholder="예: 자기소개서 한 문단 쓰기" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();plannerQuickAdd();}"></label>
         <button class="btn secondary" onclick="plannerQuickAdd()">추가</button>
         <p class="meta">제목만 적으면 오늘 일정으로 저장돼요. 날짜·분류를 바꾸려면 캘린더 탭에서 수정하세요.</p></div>
       ${recoveryPanelHTML()}

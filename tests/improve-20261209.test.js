@@ -368,3 +368,39 @@ test('a backup made in the last 7 days answers the "storage almost full" notice'
   assert.equal(old.kind,'storage');
   assert.match(old.message,/오래된 집중 기록이나 공고 메모를 정리하면 공간이 생겨요/);
 });
+
+/* #1228 #1229 */
+test('the bottom nav sits on the screen edge and tall dialogs scroll',()=>{
+  assert.match(html,/\.bottomnav\{[^}]*bottom:env\(safe-area-inset-bottom,0px\)/);
+  assert.match(html,/\.ui-modal-box\{[^}]*max-height:[^;}]*100dvh[^}]*overflow-y:auto/);
+});
+
+/* #1230 #1231 #1235 */
+test('small buttons and summaries are at least 44px tall, and home buttons have different names',()=>{
+  assert.match(html,/\.habit-row \.habit-yesterday\{[^}]*min-height:44px/);
+  assert.match(html,/\.soft-overview-action\{[^}]*min-height:44px[^}]*min-width:56px/);
+  for(const label of ['시험 보기','목표 보기','공고 관리'])assert.ok(html.includes('>'+label+'</button>'),label);
+  assert.match(html,/\.focus-history-more summary\{[^}]*min-height:44px/);
+  assert.match(html,/\.insights-details summary\{[^}]*min-height:44px/);
+  assert.match(html,/#focusPanel \.focus-more summary\{[^}]*min-height:44px/);
+});
+
+/* #1232 #1233 */
+test('other-month days stay readable and the quick-add box looks like the other inputs',()=>{
+  assert.match(html,/\.planner-day\.other\{[^}]*color:#7a8694/);
+  assert.match(html,/#plannerQuickTitle\{[^}]*padding:14px[^}]*border-radius:14px/);
+});
+
+/* #1234 */
+test('overdue buttons say which item they belong to',async()=>{
+  const a=createApp(JSON.stringify({mainGoal:'x',plannerEntries:[{id:'p1',title:'자소서 쓰기',date:'2026-05-08',repeat:'none',done:false}]}),{now:Date.parse('2026-05-10T03:00:00Z')});
+  const h=a.run('plannerOverdueHTML()');
+  assert.match(h,/aria-label="자소서 쓰기 완료로 표시"/);
+  assert.match(h,/aria-label="자소서 쓰기 2026-05-08로 이동"/);
+});
+
+/* #1236 */
+test('pressing Enter while typing Korean does not submit the quick-add or certificate search box',()=>{
+  const n=(html.match(/event\.key==='Enter'&&!event\.isComposing/g)||[]).length;
+  assert.ok(n>=2);
+});
