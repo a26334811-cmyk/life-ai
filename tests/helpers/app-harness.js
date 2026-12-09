@@ -23,10 +23,13 @@ const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x => x[1]));
    opts.trackHistory fake history.pushState/replaceState recorded in app.historyLog
    opts.standalone  true = the app was opened from the home screen (display-mode: standalone)
    opts.userAgent   navigator.userAgent (e.g. an iPhone string)
+   opts.serviceWorker  true = navigator.serviceWorker exists as an event target; app.swMessage(data) sends it a message like the real worker does
    setTimeout    actions wait in a list; a.advance(ms) moves the clock and runs the ones that are due
    Returned: win.fire(type, event) runs the window listeners the app registered (e.g. 'beforeinstallprompt')
    opts.search   makes `location` exist with this query string (e.g. '?url=...' from the phone's Share sheet) */
 function createApp(saved, opts = {}) {
+  const swListeners = [];
+  const fakeWorker = { addEventListener: (type, fn) => { if (type === 'message') swListeners.push(fn); } };
   const elements = new Map();
   const storage = new Map(saved ? [['lifeAIPrototypeV5', saved]] : []);
   const clock = { now: opts.now || Date.parse('2026-05-10T03:00:00Z') };
@@ -82,7 +85,7 @@ clearTimeout: id => { if (id) timers[id - 1] = null; },
     clearInterval: id => { if (id) timers[id - 1] = null; },
     requestAnimationFrame() {},
     Intl, Date: FakeDate, URL, URLSearchParams, AbortController, AbortSignal, console,
-    navigator: Object.assign(opts.userAgent ? { userAgent: opts.userAgent } : {}, opts.storage ? { storage: opts.storage } : {}),
+    navigator: Object.assign(opts.userAgent ? { userAgent: opts.userAgent } : {}, opts.storage ? { storage: opts.storage } : {}, opts.serviceWorker ? { serviceWorker: fakeWorker } : {}),
     confirm: () => true, prompt: () => opts.answer
   };
   const historyCalls = [];
@@ -152,6 +155,7 @@ clearTimeout: id => { if (id) timers[id - 1] = null; },
     run: code => vm.runInContext(code, context),
     el, win, storage, clock, timers, delays, toasts, toastMinMs, dialogs, notifications, historyCalls, historyLog, downloads, revokedUrls, context,
     fire(type) { (listeners[type] || []).forEach(fn => fn()); },
+    swMessage(data) { swListeners.forEach(fn => fn({ data })); },
     // ids of timers that are still waiting (not cleared, not yet run)
     pending() { return timers.map((fn, i) => (fn ? i + 1 : 0)).filter(Boolean); },
     tick() {

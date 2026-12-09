@@ -784,19 +784,21 @@ test('home and MY show the backup reminder until a backup is made, and it can be
 
 test('the backup reminder also appears when browser storage is about 80% full',()=>{
   const L=createApp().context.LifeLogic;
-  const base={mainGoal:'x',lastBackupAt:'2026-05-09T00:00:00Z'};
+  const base={mainGoal:'x',lastBackupAt:'2026-05-02T00:00:00Z'};
   const now=Date.parse('2026-05-10T03:00:00Z');
   assert.equal(L.backupNudge(base,now,{storageChars:3999999}),null);
   assert.equal(L.backupNudge(base,now,{storageChars:4000000}).kind,'storage');
   assert.equal(L.backupNudge({},now,{storageChars:4500000}),null,'an empty app is still not nagged');
   // in the app: size at startup and after saving a big note
-  const big=JSON.stringify({mainGoal:'x',lastBackupAt:'2026-05-09T00:00:00Z',jobPostings:[{id:'p',company:'c',title:'t',url:'https://e.com',notes:'가'.repeat(4100000)}]});
+  const big=JSON.stringify({mainGoal:'x',lastBackupAt:'2026-05-02T00:00:00Z',jobPostings:[{id:'p',company:'c',title:'t',url:'https://e.com',notes:'가'.repeat(4100000)}]});
   const a=createApp(big);
   assert.match(a.run('backupNudgeHTML()'),/저장 공간이 거의 찼어요/);
-  const b=createApp(JSON.stringify({mainGoal:'x',lastBackupAt:'2026-05-09T00:00:00Z'}));
+  const b=createApp(JSON.stringify({mainGoal:'x',lastBackupAt:'2026-05-02T00:00:00Z'}));
   assert.equal(b.run('backupNudgeHTML()'),'');
   b.run("state.notesBig='가'.repeat(4100000);persistState()");
   assert.match(b.run('backupNudgeHTML()'),/저장 공간이 거의 찼어요/);
+  // a backup made in the last 7 days answers the warning (a backup does not shrink the storage, so it must not nag again)
+  assert.equal(L.backupNudge({mainGoal:'x',lastBackupAt:'2026-05-09T00:00:00Z'},now,{storageChars:4500000}),null);
 });
 
 test('a nearly full focus history triggers the reminder and overflow warns',()=>{
@@ -1667,7 +1669,7 @@ test('restoring a backup keeps the previous data under beforeRestore',async()=>{
   await a.run('importLifeAIBackup(__input)');
   assert.equal(a.storage.get('lifeAIPrototypeV5.beforeRestore'),old);
   assert.equal(a.saved().mainGoal,'백업 목표');
-  assert.match(a.dialogs.find(d=>d.kind==='alert').message,/beforeRestore/);
+  assert.match(a.dialogs.find(d=>d.kind==='alert').message,/복원 전 기록으로 되돌리기/);
 });
 
 test('habit checkbox uses the date at click time, and a new day redraws the planner',()=>{

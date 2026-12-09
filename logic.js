@@ -119,7 +119,8 @@
       result.set(date, []);
       if (validDate(date)) {
         const [year, month, day] = date.split('-').map(Number);
-        days.push({ date, day, year, month, num: Math.round(Date.parse(date + 'T00:00:00Z') / 86400000), last: daysInMonth(year, month) });
+        const num = Math.round(Date.parse(date + 'T00:00:00Z') / 86400000);
+        days.push({ date, day, year, month, num, weekday: (num + 4) % 7, last: daysInMonth(year, month) }); // 1970-01-01 was a Thursday (4)
       }
     }
     for (const item of Array.isArray(items) ? items : []) {
@@ -133,6 +134,7 @@
         if (skip && skip.has(d.date)) continue;
         let hit;
         if (item.repeat === 'daily') hit = true;
+        else if (item.repeat === 'weekdays') hit = d.weekday >= 1 && d.weekday <= 5;
         else if (item.repeat === 'weekly') hit = (d.num - startNum) % 7 === 0;
         else if (item.repeat === 'monthly') hit = d.day === Math.min(startDay, d.last);
         else hit = item.date === d.date;
@@ -199,7 +201,7 @@
   const STRING_KEYS = ['nickname', 'mainGoal', 'selectedCompany', 'selectedJob', 'employmentStatus', 'career', 'education', 'ownedCert', 'policyIncome', 'recoveryMode', 'lastBackupAt', 'backupSnoozeUntil', 'goalId'];
   const BOOLEAN_KEYS = ['jobPreparationStarted', 'policyIncomeAdded', 'jobSubmitted', 'favorite'];
   const ARRAY_KEYS = ['activity', 'completedTasks', 'habits', 'plannerEntries', 'focusHistory', 'jobPostings', 'watchCompanies', 'favoriteCerts', 'otherGoals', 'taskNames', 'journal'];
-  const OBJECT_KEYS = ['parsedGoal', 'focusSettings', 'focusRun', 'journalSettings', 'journalDraft'];
+  const OBJECT_KEYS = ['parsedGoal', 'focusSettings', 'focusRun', 'journalSettings', 'journalDraft', 'journalDraftsOther'];
 
   // Ids of habits and planner entries are used inside page markup, so only plain id characters are allowed.
   const validId = value => typeof value === 'string' && /^[\w-]{1,40}$/.test(value);
@@ -220,12 +222,22 @@
     favoriteCerts: item => isPlain(item) && isText(item.name, 300) && isText(item.code, 300)
   };
 
+  /* The record name (completedAt) is only letters, digits and - _ : . + (an ISO time, or "manual-..." for a hand-added one),
+     at most 60 characters. Anything else is taken out of the record (the record itself is kept, it just has no delete button),
+     because the name is used to find the record when it is deleted. */
+  function cleanFocusRecord(item) {
+    if (!('completedAt' in item) || (typeof item.completedAt === 'string' && /^[A-Za-z0-9._:+-]{1,60}$/.test(item.completedAt))) return item;
+    const out = Object.assign({}, item);
+    delete out.completedAt;
+    return out;
+  }
+
   /* A planner item keeps its title and date even when time/repeat/until are broken: those fields fall back to their
      defaults (no time, no repeat, no end date) instead of the item being dropped or crashing the calendar. */
   function cleanPlannerEntry(item) {
     const out = Object.assign({}, item);
     if ('time' in out && !(out.time === '' || (typeof out.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(out.time)))) out.time = '';
-    if ('repeat' in out && !['none', 'daily', 'weekly', 'monthly'].includes(out.repeat)) out.repeat = 'none';
+    if ('repeat' in out && !['none', 'daily', 'weekdays', 'weekly', 'monthly'].includes(out.repeat)) out.repeat = 'none';
     if ('until' in out && !(out.until === '' || validDate(out.until))) out.until = '';
     return out;
   }
@@ -346,6 +358,7 @@
         let kept = check ? items.filter(check) : items;
         if (key === 'taskNames' && kept.length > 20) kept = kept.slice(0, 20);
         if (key === 'plannerEntries') kept = kept.map(cleanPlannerEntry);
+        if (key === 'focusHistory') kept = kept.map(cleanFocusRecord);
         if (key === 'journal') kept = cleanJournalEntries(kept);
         if (key === 'jobPostings') {
           kept = kept.map(p => {
@@ -382,7 +395,7 @@
     nickname: '이름', mainGoal: '목표', activity: '활동 기록', completedTasks: '할 일 체크', habits: '습관', plannerEntries: '일정',
     focusHistory: '집중 기록', focusSettings: '집중 설정', focusRun: '집중 진행 상태', jobPostings: '공고', watchCompanies: '관심 회사',
     favoriteCerts: '관심 자격증', otherGoals: '다른 목표', taskNames: '할 일 이름', journal: '하루 기록', journalSettings: '하루 기록 설정',
-    journalDraft: '하루 기록 임시 저장', parsedGoal: '목표 분석 결과'
+    journalDraft: '하루 기록 임시 저장', journalDraftsOther: '다른 날의 하루 기록 임시 저장', parsedGoal: '목표 분석 결과'
   };
   function backupProblems(data) {
     const result = sanitizeState(data);
@@ -425,9 +438,14 @@
 
   /* The question asked before a backup replaces the records: which backup it is (day it was made, how many records)
      next to what the phone holds now, plus one warning line when the backup holds far fewer records than now. */
+  /* "일정 3개·습관 2개·집중 기록 5개·하루 기록 4개·공고 1개": what a saved state holds, in words (also used by the undo-restore screen). */
+  function describeRecords(s) {
+    const count = key => (s && Array.isArray(s[key]) ? s[key].length : 0);
+    return '일정 ' + count('plannerEntries') + '개·습관 ' + count('habits') + '개·집중 기록 ' + count('focusHistory') + '개·하루 기록 ' + count('journal') + '개·공고 ' + count('jobPostings') + '개';
+  }
   function backupConfirmText(backupState, exportedAt, currentState) {
     const count = (s, key) => (s && Array.isArray(s[key]) ? s[key].length : 0);
-    const describe = s => '일정 ' + count(s, 'plannerEntries') + '개·습관 ' + count(s, 'habits') + '개·집중 기록 ' + count(s, 'focusHistory') + '개';
+    const describe = describeRecords;
     const ms = Date.parse(exportedAt || '');
     const made = Number.isFinite(ms) ? koreaDate(ms) : '알 수 없음';
     let text = '현재 저장된 기록을 백업 파일의 내용으로 교체할까요?\n\n백업 만든 날: ' + made + ' · ' + describe(backupState) +
@@ -435,6 +453,10 @@
     const backupTotal = recordCount(backupState), currentTotal = recordCount(currentState);
     if (currentTotal - backupTotal >= 3 && backupTotal * 2 < currentTotal) {
       text += '\n⚠ 이 백업은 지금 기록보다 훨씬 적어요. 옛날 파일이 아닌지 확인해 주세요.';
+    }
+    // the daily records (diary) are the hardest thing to write again: warn when the backup holds clearly fewer than the phone does now
+    if (count(currentState, 'journal') > 0 && count(backupState, 'journal') * 2 < count(currentState, 'journal')) {
+      text += '\n⚠ 이 백업에는 하루 기록(일기)이 ' + (count(backupState, 'journal') ? '지금보다 훨씬 적어요' : '없어요') + '. 복원하면 지금 쓴 하루 기록이 사라져요.';
     }
     return text;
   }
@@ -504,13 +526,13 @@
     if (!hasUserData(state)) return null;
     if (state.backupSnoozeUntil && Date.parse(state.backupSnoozeUntil) > now) return null;
     const storageChars = Number(opts && opts.storageChars) || 0;
-    if (storageChars >= STORAGE_NUDGE_CHARS) {
-      return { kind: 'storage', message: '저장 공간이 거의 찼어요. 더 쌓이면 저장이 안 될 수 있으니 지금 백업해 두세요.' };
+    const last = Date.parse(state.lastBackupAt || '');
+    // A backup made within the last 7 days answers the "storage nearly full" and the "history nearly full" warnings; later checks still apply.
+    const recentlyBackedUp = Number.isFinite(last) && now - last < 7 * 86400000;
+    if (storageChars >= STORAGE_NUDGE_CHARS && !recentlyBackedUp) {
+      return { kind: 'storage', message: '저장 공간이 거의 찼어요. 더 쌓이면 저장이 안 될 수 있으니 지금 백업해 두세요. 오래된 집중 기록이나 공고 메모를 정리하면 공간이 생겨요.' };
     }
     const count = Array.isArray(state.focusHistory) ? state.focusHistory.length : 0;
-    const last = Date.parse(state.lastBackupAt || '');
-    // A backup made within the last 7 days answers the "history nearly full" warning; later checks still apply.
-    const recentlyBackedUp = Number.isFinite(last) && now - last < 7 * 86400000;
     if (count >= Math.floor(limit * 0.9) && !recentlyBackedUp) {
       return { kind: 'history', message: '집중 기록이 ' + count + '/' + limit + '개예요. 가득 차면 오래된 기록부터 지워져요. 지금 백업해 두면 안전해요.' };
     }
@@ -876,19 +898,22 @@
 
   /* Deadlines, interviews, exam dates and high-priority entries from today up to `days` days ahead, soonest first.
      Each: {kind, title, label, date, left (days from today), go (screen to open)}. */
-  function upcomingAlerts(state, today, days) {
+  function upcomingAlerts(state, today, days, nowTime) {
     const s = state || {};
     if (!validDate(today)) return [];
     const limit = dateOffset(today, days);
     const inWindow = d => validDate(d) && d >= today && d <= limit;
+    // today's item whose time (HH:MM, Korea) is already behind us is not shown any more (nowTime is given by the page)
+    const timePassed = (d, t) => validTime(nowTime) && d === today && validTime(t) && nowTime > t;
     const out = [];
     const add = (kind, title, label, date, go, extra) => out.push(Object.assign({ kind, title, label, date, left: dayDiff(today, date), go }, extra));
     for (const p of Array.isArray(s.jobPostings) ? s.jobPostings : []) {
       if (!p || typeof p !== 'object') continue;
       const name = [p.company, p.title].filter(Boolean).join(' · ');
-      if (['관심', '준비 중'].includes(p.stage) && inWindow(p.deadline)) add('job', name, '마감' + (validTime(p.deadlineTime) ? ' ' + p.deadlineTime : ''), p.deadline, 'jobHub', { guess: p.deadlineGuess === true });
-      if (p.interviewDate && !['합격', '불합격', '지원 취소'].includes(p.stage) && inWindow(p.interviewDate)) add('interview', name, '면접' + (/^([01]\d|2[0-3]):[0-5]\d$/.test(p.interviewTime || '') ? ' ' + p.interviewTime : ''), p.interviewDate, 'jobHub');
-      for (const e of postingEventsOf(p)) if (inWindow(e.date)) add('step', name, e.label + (e.time ? ' ' + e.time : ''), e.date, 'jobHub');
+      const stage = p.stage || '관심'; // a posting without a stage counts as 관심 on every screen
+      if (['관심', '준비 중'].includes(stage) && inWindow(p.deadline) && !timePassed(p.deadline, p.deadlineTime)) add('job', name, '마감' + (validTime(p.deadlineTime) ? ' ' + p.deadlineTime : ''), p.deadline, 'jobHub', { guess: p.deadlineGuess === true });
+      if (p.interviewDate && !['합격', '불합격', '지원 취소'].includes(stage) && inWindow(p.interviewDate) && !timePassed(p.interviewDate, p.interviewTime)) add('interview', name, '면접' + (/^([01]\d|2[0-3]):[0-5]\d$/.test(p.interviewTime || '') ? ' ' + p.interviewTime : ''), p.interviewDate, 'jobHub');
+      for (const e of postingEventsOf(p)) if (inWindow(e.date) && !timePassed(e.date, e.time)) add('step', name, e.label + (e.time ? ' ' + e.time : ''), e.date, 'jobHub');
     }
     for (const { schedule } of certSchedulesOf(s)) {
       for (const it of scheduleItems(schedule)) {
@@ -928,7 +953,7 @@
       if (isRepeating(e)) {
         for (let i = 0; i <= 400; i++) { const d = dateOffset(today, i); if (occurs(e, d)) { date = d; break; } }
       }
-      const rep = { daily: '매일 반복', weekly: '매주 반복', monthly: '매월 반복' }[e.repeat];
+      const rep = { daily: '매일 반복', weekdays: '평일 반복', weekly: '매주 반복', monthly: '매월 반복' }[e.repeat];
       out.push({ kind: 'entry', id: e.id, title: e.title, date, sub: [e.time, rep].filter(Boolean).join(' · ') });
     }
     for (const p of Array.isArray(s.jobPostings) ? s.jobPostings : []) {
@@ -1012,10 +1037,16 @@
     return j >= 0 && j < tabs.length ? tabs[j] : null;
   }
 
-  function goalProgress(state) {
+  /* A posting with nothing left to prepare: turned down, cancelled, or (when `today` is given) not applied for and past its deadline.
+     These are left out of a job goal's progress, so 100% can be reached and a new posting does not make it fall for good. */
+  function postingHasNothingToPrepare(p, today) {
+    if (['불합격', '지원 취소'].includes(p.stage)) return true;
+    return Boolean(today) && ['관심', '준비 중'].includes(p.stage || '관심') && validDate(p.deadline) && p.deadline < today;
+  }
+  function goalProgress(state, today) {
     const s = state || {};
     const flags = s.goalType === 'job'
-      ? (Array.isArray(s.jobPostings) ? s.jobPostings : []).flatMap(p => (p && Array.isArray(p.tasks) ? p.tasks : []))
+      ? (Array.isArray(s.jobPostings) ? s.jobPostings : []).filter(p => p && !postingHasNothingToPrepare(p, today)).flatMap(p => (Array.isArray(p.tasks) ? p.tasks : []))
       : (Array.isArray(s.completedTasks) ? s.completedTasks : []);
     const done = flags.filter(Boolean).length;
     return { done, total: flags.length, percent: flags.length ? Math.round(done / flags.length * 100) : 0 };
@@ -1176,7 +1207,7 @@
   }
 
   const api = {
-    HOLIDAY_YEARS, holidayName,
+    HOLIDAY_YEARS, holidayName, describeRecords,
     JOURNAL_MOODS, JOURNAL_TEXT_MAX, journalMood, cleanJournalEntries, journalEntryOn, journalStreak, journalStats, cleanJournalSettings, journalReminderDue,
     GOAL_FIELDS, MAX_GOALS, goalCount, canAddGoal, snapshotGoal, applyGoal, parkActiveGoal, restoreParkedGoal,
     switchGoal, removeGoal, goalList, findGoalByTitle, swipeDirection, stepTab,

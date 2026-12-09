@@ -541,7 +541,9 @@ test('occurrencesByDate gives the same answers as occurs for every kind of item'
     {id:'e',date:'2026-11-12',repeat:'none'},
     {id:'bad',date:'2026-13-40',repeat:'daily'},
     null,
-    {id:'f',date:'2026-12-01',repeat:'daily'}
+    {id:'f',date:'2026-12-01',repeat:'daily'},
+    {id:'w',date:'2026-11-04',repeat:'weekdays',until:'2026-12-02',skipDates:['2026-11-11']},
+    {id:'w2',date:'2026-11-07',repeat:'weekdays'}
   ];
   const dates=[];
   for(let i=0;i<42;i++)dates.push(L.dateOffset('2026-10-25',i));
