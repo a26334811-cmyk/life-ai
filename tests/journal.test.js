@@ -533,3 +533,76 @@ test('the settings screen explains the closed-app reminder, and it needs the rem
   plain.run('journalOpen()');
   assert.match(plain.el('journalContent').innerHTML,/앱이 열려 있을 때만 알려 드려요/,'a browser without push says so');
 });
+
+/* #1521: "erase everything" really tells the server to stop, and then clears the records */
+test('"모두 지우기" with the reminder on sends the remove request first, then clears the records',async()=>{
+  const {a,calls}=pushPhone({journalSettings:{remind:true,time:'20:00',days:[1,2,3,4,5],push:true}},{existing:true,app:{confirm:true,search:'',choice:'go'}});
+  a.run('location.reload=()=>{}');
+  const order=[];
+  const realFetch=a.context.fetch;
+  a.context.fetch=async(url,init)=>{if(init&&init.body)order.push(JSON.parse(init.body).action+':'+(a.storage.has('lifeAIPrototypeV5')?'records':'cleared'));return realFetch(url,init);};
+  await a.run('resetPrototype()');
+  assert.ok(calls.posts.some(p=>p.action==='remove'),'the server was told to forget this phone');
+  assert.equal(order[0],'remove:records','the request goes out before the records are erased');
+  assert.equal(calls.unsubscribe,1,'the phone dropped its subscription');
+  assert.equal(a.storage.has('lifeAIPrototypeV5'),false);
+});
+
+/* #1522 #1347: leaving the page saves what was typed in the last seconds */
+test('typing a day record and then hiding the tab or leaving the page saves the draft at once, but not while visible',()=>{
+  const typed=a=>{a.run('journalOpen()');a.el('journalText').value='막 쓰던 글';a.run('journalOnInput()');};
+  const hidden=appWith({mainGoal:'x'});typed(hidden);
+  assert.equal(hidden.saved().journalDraft,undefined,'still waiting');
+  hidden.context.document.hidden=true;hidden.fire('visibilitychange');
+  assert.equal(hidden.saved().journalDraft.text,'막 쓰던 글','tab hidden');
+  const visible=appWith({mainGoal:'x'});typed(visible);
+  visible.fire('visibilitychange'); // still visible
+  assert.equal(visible.saved().journalDraft,undefined,'a visible page saves nothing yet');
+  const left=appWith({mainGoal:'x'});typed(left);
+  left.win.fire?left.win.fire('pagehide'):left.fire('pagehide');
+  assert.equal(left.saved().journalDraft&&left.saved().journalDraft.text,'막 쓰던 글','page left');
+});
+
+/* #1439: the wait is 2.5 seconds and a new key restarts it */
+test('the day-record draft is saved 2.5 seconds after the last key, and every key restarts the wait',()=>{
+  const a=appWith({mainGoal:'x'});
+  a.run('journalOpen()');
+  a.el('journalText').value='가';a.run('journalOnInput()');
+  const first=a.pending().slice(-1)[0];
+  assert.equal(a.delays[first],2500);
+  later(a,2400);
+  assert.equal(a.saved().journalDraft,undefined,'not yet');
+  a.el('journalText').value='가나';a.run('journalOnInput()'); // another key: the wait starts again
+  later(a,2400);
+  assert.equal(a.saved().journalDraft,undefined,'restarted, still waiting');
+  later(a,200);
+  assert.equal(a.saved().journalDraft.text,'가나');
+});
+
+/* #1526: at most 7 other days keep their draft, the oldest go first */
+test('only the newest 7 other days keep a draft',()=>{
+  const a=appWith();
+  for(let i=1;i<=9;i++){
+    const day='2026-11-'+String(i).padStart(2,'0');
+    a.run(`journalDate='${day}'`);
+    a.el('journalText')&&(a.el('journalText').value='글'+i);
+    a.run(`state.journalDraft&&state.journalDraft.date!=='${day}'&&journalDraftStash(state.journalDraft);state.journalDraft={date:'${day}',mood:'',text:'글${i}'}`);
+  }
+  const others=JSON.parse(a.run('JSON.stringify(state.journalDraftsOther)'));
+  assert.equal(Object.keys(others).length,7);
+  assert.equal(others['2026-11-01'],undefined,'the oldest are dropped');
+  assert.ok(others['2026-11-08'],'the newest stays');
+});
+
+/* #1528: a failed save keeps the drafts */
+test('when the record cannot be saved, this day\'s draft and the other days\' drafts are still there',()=>{
+  const opts={now:NOW};
+  const a=createApp(JSON.stringify({mainGoal:'x',journalDraft:{date:'2026-11-27',mood:'good',text:'쓰던 글'},journalDraftsOther:{'2026-11-20':{mood:'',text:'다른 날 글'}}}),opts);
+  a.run("journalDate='2026-11-27'");a.run('renderJournal()');
+  a.el('journalText').value='저장할 글';
+  opts.failSave=true;
+  a.run('journalSave()');
+  assert.equal(journal(a).length,0);
+  assert.equal(a.run('state.journalDraft&&state.journalDraft.text'),'쓰던 글','this day\'s draft is back');
+  assert.equal(a.run("state.journalDraftsOther&&state.journalDraftsOther['2026-11-20']&&state.journalDraftsOther['2026-11-20'].text"),'다른 날 글');
+});

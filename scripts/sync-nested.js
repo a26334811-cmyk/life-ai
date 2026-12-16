@@ -69,6 +69,22 @@ function buildStamp() {
   for (const f of ['index.html', 'logic.js', '404.html', 'manifest.json']) if (fs.existsSync(path.join(root, f))) hash.update(fs.readFileSync(path.join(root, f)));
   return hash.digest('hex').slice(0, 12);
 }
+/* logic.js gets a fingerprint of itself (computed with the stamp blanked), and index.html's guard expects exactly that value. */
+function logicStamp() {
+  const text = fs.readFileSync(path.join(root, 'logic.js'), 'utf8').replace(/const LOGIC_VERSION = '[0-9a-f]*';/, "const LOGIC_VERSION = '000000000000';");
+  return require('node:crypto').createHash('sha256').update(text).digest('hex').slice(0, 12);
+}
+function stampLogic() {
+  const stamp = logicStamp();
+  const logicFile = path.join(root, 'logic.js');
+  const logic = fs.readFileSync(logicFile, 'utf8');
+  const nextLogic = logic.replace(/const LOGIC_VERSION = '[0-9a-f]*';/, "const LOGIC_VERSION = '" + stamp + "';");
+  if (nextLogic !== logic) fs.writeFileSync(logicFile, nextLogic);
+  const pageFile = path.join(root, 'index.html');
+  const page = fs.readFileSync(pageFile, 'utf8');
+  const nextPage = page.replace(/var wantVersion='[0-9a-f]*';/, "var wantVersion='" + stamp + "';");
+  if (nextPage !== page) fs.writeFileSync(pageFile, nextPage);
+}
 function stampServiceWorker() {
   const file = path.join(root, 'sw.js');
   const text = fs.readFileSync(file, 'utf8');
@@ -77,6 +93,7 @@ function stampServiceWorker() {
 }
 
 function sync() {
+  stampLogic();
   stampServiceWorker();
   for (const rel of sharedFiles()) {
     const target = path.join(nested, rel);
@@ -86,7 +103,7 @@ function sync() {
   for (const rel of staleFiles()) fs.rmSync(path.join(nested, rel));
 }
 
-module.exports = { check, sync, sharedFiles, nested, buildStamp };
+module.exports = { check, sync, sharedFiles, nested, buildStamp, logicStamp };
 
 if (require.main === module) {
   if (process.argv.includes('--check')) {

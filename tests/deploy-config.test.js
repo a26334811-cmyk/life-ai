@@ -25,7 +25,7 @@ test('netlify.toml hides project files that are not part of the app screen',()=>
 test('blocking rules do not hide the app, its icons or the server functions',()=>{
   const froms=redirects().map(r=>r.from);
   assert.ok(froms.length>0);
-  for(const needed of ['/','/index.html','/logic.js','/sw.js','/manifest.json','/icons/icon-192.png','/.netlify/functions/work24-jobs']){
+  for(const needed of ['/','/index.html','/logic.js','/sw.js','/manifest.json','/icons/icon-192.png','/icons/apple-touch-icon.png','/.netlify/functions/push-subscribe','/.netlify/functions/push-send','/.netlify/functions/link-preview','/.netlify/functions/qnet-schedule']){
     for(const from of froms){
       const matches=from.endsWith('/*')?needed.startsWith(from.slice(0,-1)):needed===from;
       assert.equal(matches,false,needed+' is hidden by '+from);

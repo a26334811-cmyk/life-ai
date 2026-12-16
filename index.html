@@ -710,8 +710,9 @@ h3{font-size:16px;line-height:1.4}
 (function(){
   var need=['BACKUP_FORMAT','BACKUP_VERSION','FOCUS_CATEGORIES','FOCUS_HISTORY_LIMIT','FOCUS_MINUTES','MAX_GOALS','MAX_POSTING_EVENTS','MAX_TASKS','POSTING_NOTES_MAX','STATE_SCHEMA_VERSION','addGoalTask','backupConfirmText','backupNudge','canAddGoal','certSchedulesOf','cleanPostingEvents','cleanPostingUrl','cleanTitle','dateOffset','daysInMonth','deadlineInRange','describeRecords','extractDeadline','findGoalByTitle','firstUrl','focusCategoryName','focusMinutes','goalCount','goalList','goalProgress','goalTaskNames','habitStreak','isDone','isFocusMinutes','isHabitRestDay','isRepeating','koreaDate','migrateState','nextExam','occurrencesByDate','occurs','parkActiveGoal','parseShareParams','periodDates','postingEventsOf','readBackup','removeGoal','removeGoalTask','renameGoalTask','resetGoalTasks','restoreParkedGoal','resumeFocus','sanitizeState','scheduleItems','searchSchedule','skipOccurrence','stepTab','swipeDirection','switchGoal','toggleDone','upcomingAlerts','validDate','validTime','weekStart','holidayName','HOLIDAY_YEARS','hasUserData','urlSecretNames','stripUrlSecrets','backupProblemNames','JOURNAL_MOODS','JOURNAL_TEXT_MAX','cleanJournalEntries','cleanJournalSettings','journalEntryOn','journalMood','journalReminderDue','journalStats','journalStreak'];
   var logic=typeof LifeLogic!=='undefined'?LifeLogic:null;
+  var wantVersion='afa2e9bd2946'; /* written by scripts/sync-nested.js: the fingerprint of the matching logic.js */
   var flag='lifeAILogicReload';
-  if(logic&&need.every(function(n){return logic[n]!==undefined;})){try{sessionStorage.removeItem(flag);}catch(e){}return;}
+  if(logic&&logic.LOGIC_VERSION===wantVersion&&need.every(function(n){return logic[n]!==undefined;})){try{sessionStorage.removeItem(flag);}catch(e){}return;}
   var tried=false;
   try{tried=sessionStorage.getItem(flag)==='1';sessionStorage.setItem(flag,'1');}catch(e){}
   var showError=function(){

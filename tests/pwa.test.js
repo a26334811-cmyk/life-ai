@@ -52,7 +52,12 @@ function loadWorker(arg){
   const self={location:{origin:'https://app.example'},addEventListener:(type,fn)=>{handlers[type]=fn;},clients:{claim:async()=>{state.claimed=true;},matchAll:async()=>self.__clients,openWindow:async url=>{self.__opened=url;}},skipWaiting:async()=>{}};
   const caches={
     open:async()=>({add:save,put:async(req,res)=>{if(typeof req==='string'){added.push(req);cache.set(req,res);}else cache.set(req.url,res);}}),
-    match:async(req)=>{const key=typeof req==='string'?req:req.url;return cache.get(key)||cache.get(key.replace('https://app.example/',''))||null;},
+    // like the real cache: with ignoreSearch the part after "?" is left out of the comparison
+    match:async(req,options)=>{
+      const raw=typeof req==='string'?req:req.url;
+      const key=options&&options.ignoreSearch?raw.split('?')[0]:raw;
+      return cache.get(key)||cache.get(key.replace('https://app.example/',''))||null;
+    },
     keys:async()=>['old-cache',(read('sw.js').match(/const CACHE\s*=\s*'([^']+)'/)||[])[1]],
     delete:async name=>{deleted.push(name);return true;}
   };
@@ -377,6 +382,17 @@ test('service worker does not save a Wi-Fi login page or a redirected answer in 
   await call('https://app.example/manifest.json',answer('application/json'));
   await call('https://app.example/icons/icon-192.png',answer('image/png'));
   assert.deepEqual(stored,['https://app.example/logic.js','https://app.example/index.html','https://app.example/','https://app.example/manifest.json','https://app.example/icons/icon-192.png']);
+});
+
+/* #1524 */
+test('offline, a shared link address (index.html?title=...&url=...) still opens the saved app',async()=>{
+  const sw=loadWorker(async()=>{throw new Error('offline');});
+  sw.cache.set('https://app.example/index.html',{marker:'saved-app'});
+  const e=swEvent('https://app.example/index.html?title=%EA%B3%B5%EA%B3%A0&url=https%3A%2F%2Fjob.example%2F1','navigate');
+  sw.handlers.fetch(e);
+  assert.deepEqual(await e.response,{marker:'saved-app'});
+  // and the same address with a query is never stored
+  assert.equal([...sw.cache.keys()].some(k=>k.includes('?')),false);
 });
 
 /* #1265 */

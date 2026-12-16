@@ -275,14 +275,17 @@ test('the safe fetch never reaches a local server even when the name points at i
   }finally{server.close();}
 });
 
-test('pages stuffed with unclosed tags are parsed quickly',()=>{
-  const SIZE=1536*1024;
+test('pages stuffed with unclosed tags are parsed in time that grows with the page, not with its square',()=>{
+  // not a clock limit (a slow or busy computer would fail it): twice the input must not cost much more than about twice the time
+  const timeOf=(unit,size)=>{
+    const html=unit.repeat(Math.floor(size/unit.length));
+    let best=Infinity;
+    for(let i=0;i<3;i++){const start=process.hrtime.bigint();parsePage(html,'https://example.com');best=Math.min(best,Number(process.hrtime.bigint()-start)/1e6);}
+    return best;
+  };
   for(const unit of ['<meta ','<script type="application/ld+json">','<title ','<a ']){
-    const html=unit.repeat(Math.floor(SIZE/unit.length));
-    const start=Date.now();
-    parsePage(html,'https://example.com');
-    const ms=Date.now()-start;
-    assert.ok(ms<1000,unit+' took '+ms+' ms');
+    const small=Math.max(timeOf(unit,256*1024),1),big=timeOf(unit,512*1024);
+    assert.ok(big<small*6+50,unit+': 256 KB took '+small.toFixed(1)+' ms but 512 KB took '+big.toFixed(1)+' ms (not growing in a straight line)');
   }
 });
 

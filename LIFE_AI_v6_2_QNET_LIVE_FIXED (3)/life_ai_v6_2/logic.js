@@ -35,6 +35,9 @@
     return ok;
   }
 
+  /* Written by scripts/sync-nested.js (a fingerprint of this file). index.html expects the same value, so a page that is paired
+     with an older saved copy of this file notices it even when every function name is still there. */
+  const LOGIC_VERSION = 'afa2e9bd2946';
   // made once: building an Intl formatter is slow and "today" is asked for dozens of times per screen
   const KOREA_DATE_FORMAT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   function koreaDate(ms) {
@@ -1268,7 +1271,7 @@
     certSchedulesOf, nextExam, upcomingAlerts, searchSchedule,
     MAX_TASKS, goalTaskNames, addGoalTask, renameGoalTask, removeGoalTask, resetGoalTasks,
     goalProgress,
-    firstUrl, backupProblemNames, cleanPostingUrl, urlSecretNames, stripUrlSecrets, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
+    firstUrl, backupProblemNames, cleanPostingUrl, LOGIC_VERSION, urlSecretNames, stripUrlSecrets, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
     FOCUS_MINUTES, FOCUS_MAX_MINUTES, isFocusMinutes, FOCUS_CATEGORIES, focusCategoryName, FOCUS_HISTORY_LIMIT,
     validDate, koreaDate, dateOffset, daysInMonth, weekStart, periodDates, scheduleItems,
     occurs, occurrencesByDate, isRepeating, isDone, toggleDone, skipOccurrence, habitStreak, isHabitRestDay,
