@@ -220,7 +220,8 @@ test('the calendar marks days with a record and shows the record of the chosen d
   const html=a.el('calendarContent').innerHTML;
   assert.match(html,/class="journal-mark"[^>]*>😄</);
   assert.match(html,/하루 기록 있음/);
-  assert.match(html,/id="journalDayCard"[\s\S]*어제는 좋았다/);
+  assert.match(html,/id="journalDayCard"[\s\S]*기록이 있어요/);
+  assert.doesNotMatch(html,/어제는 좋았다/,'the text itself is not shown on the calendar');
   assert.match(html,/journalOpen\('2026-11-24'\)/);
   a.run("plannerSelected='2026-11-23'");a.run('renderCalendar()');
   assert.match(a.el('calendarContent').innerHTML,/이 날의 기록이 아직 없어요/);

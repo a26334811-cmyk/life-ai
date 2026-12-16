@@ -14,7 +14,7 @@ function redirects(){
 
 test('netlify.toml hides project files that are not part of the app screen',()=>{
   const hidden=new Map(redirects().map(r=>[r.from,r]));
-  for(const from of ['/tests/*','/scripts/*','/docs/*','/netlify/*','/node_modules/*','/.git/*','/.env','/.env.example','/package.json','/package-lock.json','/README.txt','/README.md']){
+  for(const from of ['/tests/*','/scripts/*','/docs/*','/netlify/*','/node_modules/*','/.git/*','/.env','/.env.example','/package.json','/package-lock.json','/README.txt','/README.md','/.env.*','/.github/*','/.gitignore','/netlify.toml']){
     const rule=hidden.get(from);
     assert.ok(rule,from+' is blocked');
     assert.equal(rule.status,404,from);

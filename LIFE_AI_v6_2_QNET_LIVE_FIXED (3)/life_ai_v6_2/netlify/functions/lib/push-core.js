@@ -114,6 +114,16 @@ function dueDate(record, nowMs) {
   return '';
 }
 
+/* A record that is not worth keeping: the reminder is off and nobody saved it for 14 days, or nobody saved it for 60 days.
+   The app sends its settings every time it opens, so a phone that is still used is saved again and never reaches this. */
+function isStale(record, nowMs) {
+  if (!isPlain(record)) return false;
+  const saved = Date.parse(record.updatedAt || record.createdAt || '');
+  if (!Number.isFinite(saved)) return false;
+  const days = (nowMs - saved) / 86400000;
+  return days > 60 || (record.remind !== true && days > 14);
+}
+
 /* What the phone shows. Never any record text. */
 function buildPayload(record) {
   return { title: (record && record.message) || DEFAULT_TITLE, body: BODY_TEXT, screen: 'journal' };
@@ -121,5 +131,5 @@ function buildPayload(record) {
 
 module.exports = {
   MAX_RECORDS, MAX_BODY_CHARS, CATCH_UP_HOURS, DEFAULT_TITLE, BODY_TEXT, PUSH_HOSTS,
-  validEndpoint, cleanSubscription, cleanSettings, recordId, koreaNow, buildRecord, isDue, dueDate, buildPayload
+  validEndpoint, cleanSubscription, cleanSettings, recordId, koreaNow, buildRecord, isDue, dueDate, isStale, buildPayload
 };

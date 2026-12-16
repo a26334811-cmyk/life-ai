@@ -324,3 +324,29 @@ test('a 23:55 reminder is sent by the run right after midnight, once, on the day
   assert.equal(core.isDue(rec({time:'23:00'}),Date.parse('2026-11-25T15:30:00Z')),true,'23:00 reminder 1.5 h late, after midnight');
   assert.equal(core.isDue(rec({time:'20:00'}),Date.parse('2026-11-25T15:30:00Z')),false,'4.5 hours late is too old');
 });
+
+/* #1313 */
+test('a phone erased or changed while its message was going out is not brought back or reset',async()=>{
+  let release;
+  const {save,send,store}=await setup({send:()=>new Promise(r=>{release=r;})});
+  await save(SUB('r'),SETTINGS,'');
+  const key=[...store.map.keys()][0];
+  const run=send();
+  await new Promise(r=>setImmediate(r));
+  const rec=JSON.parse(store.map.get(key));
+  store.map.set(key,JSON.stringify({...rec,time:'22:15'})); // the phone changed the time during the send
+  release();
+  await (await run).json();
+  const after=JSON.parse(store.map.get(key));
+  assert.equal(after.time,'22:15','the newer time is kept');
+  assert.equal(after.lastSent,TODAY);
+  // erased during the send: nothing comes back
+  const second=await setup({send:()=>new Promise(r=>{release=r;})});
+  await second.save(SUB('e'),SETTINGS,'');
+  const run2=second.send();
+  await new Promise(r=>setImmediate(r));
+  second.store.map.clear();
+  release();
+  await (await run2).json();
+  assert.equal(second.store.map.size,0,'a removed phone stays removed');
+});

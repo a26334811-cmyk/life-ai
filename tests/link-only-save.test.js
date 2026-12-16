@@ -66,7 +66,7 @@ test('when the page cannot be read the link stays saved and the user is told',as
 test('"링크만 저장" refuses a bad or already saved link, and a past deadline is not filled',async()=>{
   const a=createApp(undefined,{now:NOW,fetch:ok({title:'정비',company:'한전',deadline:'2026-11-01',description:''})});
   a.el('quickPostingUrl').value='javascript:alert(1)';
-  assert.equal(a.run('savePostingLinkOnly()'),undefined);
+  await a.run('savePostingLinkOnly()');
   assert.equal(a.run('state.jobPostings.length'),0,'a bad link is refused');
   a.el('quickPostingUrl').value='https://example.com/jobs/6';
   await a.run('savePostingLinkOnly()');

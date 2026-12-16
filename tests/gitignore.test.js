@@ -8,7 +8,7 @@ const root=path.join(__dirname,'..');
 const ignored=file=>spawnSync('git',['check-ignore','-q','--no-index',file],{cwd:root}).status===0;
 
 test('the public repo ignores key files, install folders and personal backups',()=>{
-  for(const f of ['.env','.env.local','.env.production','.netlify/state.json','node_modules/x/index.js','life-ai-backup-2026-05-10.json']){
+  for(const f of ['.env','.env.local','.env.production','.netlify/state.json','node_modules/x/index.js','life-ai-backup-2026-05-10.json','life-ai-damaged-2026-05-10.json','life-ai-unreadable-2026-05-10.txt','life-ai-deadlines-2026-05-10.ics']){
     assert.equal(ignored(f),true,f+' should be ignored');
   }
 });

@@ -213,7 +213,7 @@
       (item.restDates === undefined || Array.isArray(item.restDates)),
     plannerEntries: item => isPlain(item) && validId(item.id) && isText(item.title, 300) && validDate(item.date),
     focusHistory: item => isPlain(item) && validDate(item.date) && Number.isFinite(Number(item.minutes)) && Number(item.minutes) >= 0,
-    jobPostings: item => isPlain(item) && (item.tasks===undefined||Array.isArray(item.tasks)) && isText(item.id, 200) && isText(item.company, 2000) && isText(item.title, 2000) &&
+    jobPostings: item => isPlain(item) && (item.tasks===undefined||Array.isArray(item.tasks)) && (item.id === undefined || item.id === null || item.id === '' || isText(item.id, 200)) && isText(item.company, 2000) && isText(item.title, 2000) &&
       (item.url === undefined || item.url === '' || isHttpUrl(item.url)),
     // a record of the day: a real date; the text is cut to its limit later by cleanJournalEntries
     journal: item => isPlain(item) && validDate(item.date) && (item.mood === undefined || typeof item.mood === 'string') && (item.text === undefined || isText(item.text, 20000)),
@@ -282,7 +282,7 @@
     }
     // records without an id (or sharing an id with an earlier record) are shown but a tap finds the wrong one or none:
     // give them a new id instead of dropping them. The first record keeps its id.
-    for (const key of ['habits', 'plannerEntries', 'watchCompanies']) {
+    for (const key of ['habits', 'plannerEntries', 'watchCompanies', 'jobPostings']) {
       if (!Array.isArray(out[key])) continue;
       const seen = new Set();
       out[key] = out[key].map(item => {
@@ -327,7 +327,7 @@
         if (value === null) { out[key] = value; continue; }
         if (!isPlain(value)) { dropped.push(key); continue; }
         // The exam schedule can be fetched again, so malformed rounds are just emptied instead of crashing Home.
-        const validRounds = Array.isArray(value.rounds) && value.rounds.every(r => isPlain(r) && typeof r.round === 'string' && Array.isArray(r.events) && r.events.every(isPlain));
+        const validRounds = Array.isArray(value.rounds) && value.rounds.every(r => isPlain(r) && typeof r.round === 'string' && Array.isArray(r.events) && r.events.every(e => isPlain(e) && (e.type === undefined || typeof e.type === 'string') && (e.label === undefined || typeof e.label === 'string') && validDate(e.startDate) && (e.endDate === undefined || e.endDate === '' || validDate(e.endDate))));
         out[key] = (value.rounds === undefined || validRounds) ? value : { ...value, rounds: [] };
       } else if (key === 'completedTasks') {
         if (Array.isArray(value) && value.length <= 20 && value.every(v => typeof v === 'boolean')) out[key] = value; else dropped.push(key);
@@ -376,7 +376,9 @@
         if (kept.length !== value.length || droppedDate) dropped.push(key);
         out[key] = kept;
       } else {
-        out[key] = value; // unknown keys from newer versions are preserved
+        // unknown keys from newer versions are preserved, but a huge one (a hand-made file can hold 16 MB) is not kept
+        if (JSON.stringify(value === undefined ? null : value).length > 20000) dropped.push(key);
+        else out[key] = value;
       }
     }
     if (Array.isArray(out.taskNames) && out.taskNames.length && Array.isArray(out.completedTasks)) {
@@ -430,7 +432,11 @@
     const migrated = migrateState(backup.state);
     const problems = backupProblems(migrated);
     if (problems.length) {
-      return { ok: false, message: '백업 데이터의 구조가 올바르지 않아요.', problems,
+      // The good parts can still be restored when the user agrees to leave the broken parts out.
+      const cleaned = sanitizeState(migrated);
+      const salvage = cleaned && cleaned.state && typeof cleaned.state.mainGoal === 'string'
+        ? { state: cleaned.state, exportedAt: typeof backup.exportedAt === 'string' ? backup.exportedAt : '', skipped: backupProblemNames(problems) } : null;
+      return { ok: false, message: '백업 데이터의 구조가 올바르지 않아요.', problems, salvage,
         detail: backupProblemNames(problems) + ' 항목에 문제가 있어요. 파일을 직접 고치지 말고, 앱에서 새로 만든 백업 파일로 다시 시도해 주세요.' };
     }
     return { ok: true, state: sanitizeState(migrated).state, exportedAt: typeof backup.exportedAt === 'string' ? backup.exportedAt : '' };
@@ -574,6 +580,21 @@
     u.username = ''; u.password = ''; u.hash = '';
     const drop = [...u.searchParams.keys()].filter(k => TRACKING_PARAMS.test(k));
     if (drop.length) drop.forEach(k => u.searchParams.delete(k));
+    return u.href;
+  }
+
+  /* Link values that look like a personal key (token, session, password...). They are NOT removed on their own (a job number
+     may be called "key"); the app asks first. */
+  const SECRET_PARAMS = /(^|[_-])(token|auth|authorization|sig|signature|sid|session|sessionid|jsessionid|password|passwd|pwd|secret|apikey|api_key|access_token|id_token|refresh_token)([_-]|$)|^key$/i;
+  function urlSecretNames(value) {
+    let u;
+    try { u = new URL(String(value || '').trim()); } catch (e) { return []; }
+    return [...new Set([...u.searchParams.keys()].filter(k => SECRET_PARAMS.test(k)))];
+  }
+  function stripUrlSecrets(value) {
+    let u;
+    try { u = new URL(String(value || '').trim()); } catch (e) { return ''; }
+    for (const k of urlSecretNames(value)) u.searchParams.delete(k);
     return u.href;
   }
 
@@ -1240,7 +1261,7 @@
     certSchedulesOf, nextExam, upcomingAlerts, searchSchedule,
     MAX_TASKS, goalTaskNames, addGoalTask, renameGoalTask, removeGoalTask, resetGoalTasks,
     goalProgress,
-    firstUrl, cleanPostingUrl, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
+    firstUrl, cleanPostingUrl, urlSecretNames, stripUrlSecrets, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
     FOCUS_MINUTES, FOCUS_MAX_MINUTES, isFocusMinutes, FOCUS_CATEGORIES, focusCategoryName, FOCUS_HISTORY_LIMIT,
     validDate, koreaDate, dateOffset, daysInMonth, weekStart, periodDates, scheduleItems,
     occurs, occurrencesByDate, isRepeating, isDone, toggleDone, skipOccurrence, habitStreak, isHabitRestDay,

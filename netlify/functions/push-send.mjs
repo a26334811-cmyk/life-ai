@@ -28,6 +28,14 @@ export default async () => {
      phone, so they are logged and tried again on the next run without counting. */
   const countsAgainstPhone = (status) => status >= 400 && status < 500 && status !== 408 && status !== 429;
 
+  /* Writes only the fields this run changed onto the NEWEST record. The phone may have switched the reminder off, changed
+     the time or been erased while the message was going out; the old copy read at the start must not bring that back. */
+  async function updateMark(key, patch) {
+    const latest = await store.get(key, { type: 'json' });
+    if (!latest) return;
+    await store.setJSON(key, { ...latest, ...patch });
+  }
+
   async function handleOne(key) {
     result.checked += 1;
     let record;
@@ -36,6 +44,7 @@ export default async () => {
     if (!record || !core.cleanSubscription({ endpoint: record.endpoint, keys: record.keys })) {
       await store.delete(key); result.removed += 1; return;
     }
+    if (core.isStale(record, now)) { await store.delete(key); result.removed += 1; return; }
     const due = core.dueDate(record, now);
     if (!due) return;
     try {
@@ -47,12 +56,12 @@ export default async () => {
       if (!countsAgainstPhone(status)) { result.failed += 1; return; }
       const fails = (Number(record.failCount) || 0) + 1;
       if (fails >= MAX_FAILS) { await store.delete(key); result.removed += 1; }
-      else { await store.setJSON(key, { ...record, failCount: fails }); result.failed += 1; }
+      else { await updateMark(key, { failCount: fails }); result.failed += 1; }
       return;
     }
     result.sent += 1;
     // The message is gone. If only the "sent" mark cannot be saved, say so but do not treat it as a failed send.
-    try { await store.setJSON(key, { ...record, lastSent: due, failCount: 0 }); }
+    try { await updateMark(key, { lastSent: due, failCount: 0 }); }
     catch (e) { console.error('[push-send] could not save the sent mark', e && e.name); result.markFailed = (result.markFailed || 0) + 1; }
   }
 

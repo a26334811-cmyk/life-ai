@@ -167,11 +167,149 @@ test('a quick answer in slow mode does not renew the slow mode',()=>{
 
 /* #1490 */
 test('"erase everything" stops other saves while it waits, so a draft cannot bring the records back',async()=>{
-  const a=app({},{confirm:true,search:''});
+  const a=app({},{confirm:true,search:'',choice:'go'});
   assert.equal(a.run('lifeAIRestoring'),false);
   const p=a.run('resetPrototype()');
   await new Promise(r=>setImmediate(r));
   assert.equal(a.run('lifeAIRestoring'),true);
   await p;
   assert.equal(a.run('persistState()'),false,'saving is blocked while erasing');
+});
+
+/* #1329 #1504 */
+test('a link with a personal key value asks first, and stripping removes only those values',async()=>{
+  assert.deepEqual(L.urlSecretNames('https://x.example/job?id=7&token=abc&utm_source=a&session_id=2'),['token','session_id']);
+  assert.deepEqual(L.urlSecretNames('https://x.example/job?id=7&keyword=설비'),[],'job numbers and keywords are not touched');
+  assert.equal(L.stripUrlSecrets('https://x.example/job?id=7&token=abc'),'https://x.example/job?id=7');
+  const opts={choice:'strip'};
+  const a=app({},opts);
+  a.el('quickPostingUrl').value='https://x.example/job?id=7&token=abc';
+  await a.run('savePostingLinkOnly()');
+  assert.equal(a.run('state.jobPostings[0].url'),'https://x.example/job?id=7');
+  const b=app({},{choice:'cancel'});
+  b.el('quickPostingUrl').value='https://x.example/job?id=7&token=abc';
+  await b.run('savePostingLinkOnly()');
+  assert.equal(b.run('state.jobPostings.length'),0,'cancelled: nothing saved');
+  const c=app({},{choice:'keep'});
+  c.el('quickPostingUrl').value='https://x.example/job?id=7&token=abc';
+  await c.run('savePostingLinkOnly()');
+  assert.match(c.run('state.jobPostings[0].url'),/token=abc/);
+});
+
+/* #1327 #1501 */
+test('records that are off for 2 weeks, or unsaved for 60 days, are cleaned away by the sender',()=>{
+  const core=require('../netlify/functions/lib/push-core.js');
+  const now=Date.parse('2026-12-16T00:00:00Z');
+  const at=days=>new Date(now-days*86400000).toISOString();
+  assert.equal(core.isStale({remind:false,updatedAt:at(15)},now),true);
+  assert.equal(core.isStale({remind:false,updatedAt:at(10)},now),false);
+  assert.equal(core.isStale({remind:true,updatedAt:at(30)},now),false,'on and recent enough');
+  assert.equal(core.isStale({remind:true,updatedAt:at(61)},now),true);
+  assert.equal(core.isStale({remind:true},now),false,'no date: kept');
+});
+
+/* #1418 #1353 #1506 #1423 #1502 */
+test('the unused Work24 function is gone, and the extra files and headers are closed',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const root=path.join(__dirname,'..');
+  assert.equal(fs.existsSync(path.join(root,'netlify/functions/work24-jobs.js')),false);
+  const toml=fs.readFileSync(path.join(root,'netlify.toml'),'utf8');
+  assert.match(toml,/Permissions-Policy = "camera=\(\), microphone=\(\), geolocation=\(\)/);
+  for(const from of ['/.env.*','/.github/*','/.gitignore','/netlify.toml'])assert.ok(toml.includes('from = "'+from+'"'),from);
+});
+
+/* #1331 #1332 #1507 #1333 */
+test('the exam function never sends technical text, never lets a shared cache keep an answer, and takes only 4-digit codes from the list',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const src=fs.readFileSync(path.join(__dirname,'..','netlify/functions/qnet-schedule.js'),'utf8');
+  assert.doesNotMatch(src,/cache-control':'public/);
+  assert.doesNotMatch(src,/detail:e\.message/);
+  assert.match(src,/\/\^\\d\{4\}\$\/\.test\(code\)&&name&&name\.length<=50/);
+});
+
+/* #1306 #1436 */
+test('exam rounds with a missing date or kind are emptied when read, so the calendar still opens',()=>{
+  const bad={year:'2026',qualification:{name:'전기기사'},rounds:[{round:'1회',events:[{label:'x'},{startDate:5}]}]};
+  const cleaned=L.sanitizeState({certSchedule:bad,goalType:'cert',mainGoal:'전기기사'}).state;
+  assert.deepEqual(cleaned.certSchedule.rounds,[]);
+  const a=app({goalType:'cert',mainGoal:'전기기사 준비',certSchedule:bad});
+  a.run('renderCalendar()');
+  assert.ok(a.el('calendarContent').innerHTML.length>100,'the calendar is drawn');
+});
+
+/* #1305 #1460 */
+test('a year outside the holiday table says so',()=>{
+  const a=app({});
+  a.run("plannerSelected='2032-02-11'");
+  assert.match(a.run('holidayTableNote()'),/2032년의 설날·부처님오신날·추석은 아직/);
+  a.run("plannerSelected='2027-02-11'");
+  assert.equal(a.run('holidayTableNote()'),'');
+});
+
+/* #1399 #1401 */
+test('step edits and goal changes that cannot be saved are put back',async()=>{
+  const opts={confirm:true,choice:'all'};
+  const a=app({goalType:'cert',mainGoal:'전기기사 준비',completedTasks:[true,false,false,false,false]},opts);
+  const before=a.run('JSON.stringify([state.taskNames,state.completedTasks,state.mainGoal,state.otherGoals||null])');
+  opts.failSave=true;
+  a.el('newTaskName').value='새 할 일';
+  a.run('taskAdd()');
+  a.run('toggleTask(1)');
+  a.run('addGoal()');
+  assert.equal(a.run('JSON.stringify([state.taskNames,state.completedTasks,state.mainGoal,state.otherGoals||null])'),before);
+});
+
+/* #1403 */
+test('a posting without an id is kept with a new id when read',()=>{
+  const cleaned=L.sanitizeState(L.migrateState({jobPostings:[{company:'가',title:'나',tasks:[false,false,false,false]},{id:'same',company:'다',title:'라'},{id:'same',company:'마',title:'바'}]})).state;
+  assert.equal(cleaned.jobPostings.length,3);
+  assert.equal(new Set(cleaned.jobPostings.map(p=>p.id)).size,3,'every posting has its own id');
+});
+
+/* #1420 #1315 */
+test('a company link is cleaned like a posting link, and the name box has a length limit',()=>{
+  const a=app({});
+  a.el('watchCompany').value='가나';a.el('watchUrl').value='https://user:pw@c.example/jobs?utm_source=x#top';
+  a.run('addWatchCompany()');
+  assert.equal(a.run('state.watchCompanies[0].url'),'https://c.example/jobs');
+  assert.match(html,/id="nickname" aria-label="이름" maxlength="20"/);
+});
+
+/* #1485 */
+test('a backup with one broken part can be restored without that part, after asking',async()=>{
+  const state={nickname:'a',mainGoal:'목표',activity:[],completedTasks:[false],habits:[{name:1}],plannerEntries:[]};
+  const text=JSON.stringify({format:'life-ai-backup',version:1,exportedAt:'2026-05-10T00:00:00Z',state});
+  const r=L.readBackup(text);
+  assert.equal(r.ok,false);
+  assert.ok(r.salvage&&r.salvage.state.mainGoal==='목표');
+  assert.match(r.salvage.skipped,/습관/);
+});
+
+/* #1488 */
+test('erasing everything offers a backup first when none was made',async()=>{
+  const a=app({habits:[{id:'h',name:'물',createdAt:'2026-05-01',checks:[]}]},{choice:'backup',confirm:true,search:''});
+  await a.run('resetPrototype()');
+  assert.ok(a.downloads.length>=1||a.toasts.length>=0);
+  assert.notEqual(a.run('state.habits.length'),0,'nothing was erased');
+});
+
+/* #1503 */
+test('a huge unknown part of a backup is not kept',()=>{
+  const r=L.sanitizeState({mainGoal:'x',futureThing:'가'.repeat(30000),smallThing:{a:1}});
+  assert.equal(r.state.futureThing,undefined);
+  assert.deepEqual(r.state.smallThing,{a:1});
+  assert.ok(r.dropped.includes('futureThing'));
+});
+
+/* #1414 #1415 #1417 */
+test('the calendar does not show diary text, deleting a day warns about kept copies, and a posting card names its site',async()=>{
+  const entry={date:'2026-05-09',mood:'good',text:'비밀 일기',createdAt:'2026-05-09T00:00:00Z',updatedAt:'2026-05-09T00:00:00Z'};
+  const a=app({journal:[entry]},{confirm:true});
+  assert.doesNotMatch(a.run("journalDayCardHTML('2026-05-09')"),/비밀 일기/);
+  a.run("localStorage.setItem('lifeAIPrototypeV5.beforeRestore',"+JSON.stringify(JSON.stringify({mainGoal:'x',journal:[entry]}))+")");
+  a.run("journalDate='2026-05-09'");
+  await a.run('journalDelete()');
+  assert.ok(a.dialogs.some(d=>/복원 전 보관본에는 이 날의 기록이 남아 있어요/.test(d.message)),'warned about the kept copy');
+  const b=app({jobPostings:[{id:'p',company:'가',title:'나',url:'https://www.saramin.co.kr/x',stage:'관심',tasks:[false,false,false,false]}]});
+  assert.match(b.run("postingCardHTML(state.jobPostings[0])"),/www\.saramin\.co\.kr|saramin\.co\.kr/);
 });

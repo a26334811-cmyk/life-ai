@@ -10,3 +10,6 @@ node_modules/
 
 # 앱에서 내려받은 개인 백업 파일
 life-ai-backup-*.json
+life-ai-damaged-*.json
+life-ai-unreadable-*.txt
+life-ai-deadlines-*.ics

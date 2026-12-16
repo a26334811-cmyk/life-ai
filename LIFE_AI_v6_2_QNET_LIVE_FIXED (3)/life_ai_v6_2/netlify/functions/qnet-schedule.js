@@ -44,12 +44,16 @@ function upstreamError(detail,userMessage){
   e.userMessage=userMessage;
   return e;
 }
+/* The screen gets a short Korean message only. The technical cause goes to the server log, never into the answer. */
 function errorBody(e,fallback){
   if(e.userMessage||['TimeoutError','AbortError','TypeError'].includes(e.name)){
-    console.error('[qnet-schedule]',e.message);
-    return {message:e.userMessage||fallback,detail:e.message};
+    console.error('[qnet-schedule]',e.name,e.message);
+    return {message:e.userMessage||fallback};
   }
-  return {message:e.message||fallback};
+  // messages written for the user in this file (key problems, quota...) are Korean; anything else is replaced
+  if(/[가-힣]/.test(e.message||'')) return {message:e.message};
+  console.error('[qnet-schedule]',e.name,e.message);
+  return {message:fallback};
 }
 function cleanName(s){ return String(s||'').replace(/\s+/g,'').replace(/[()（）]/g,'').toLowerCase(); }
 async function fetchWithTimeout(url){
@@ -89,7 +93,8 @@ async function loadQualifications(){
     for(const b of blocks){
       const code=decodeXml(xmlText(b,'jmcd')),name=decodeXml(xmlText(b,'jmfldnm'));
       const qualgbCd=decodeXml(xmlText(b,'qualgbcd'));
-      if(code&&name&&!unique.has(code)) unique.set(code,{code,name,qualgbCd});
+      // the list is fetched without encryption: only a 4-digit code and a short name are accepted, so a changed answer cannot lead to a request with the key
+      if(/^\d{4}$/.test(code)&&name&&name.length<=50&&!unique.has(code)) unique.set(code,{code,name,qualgbCd});
     }
   };
   // Page 1 tells us the total count; the remaining pages are then requested at the same time.
@@ -188,7 +193,7 @@ exports.handler=async(event)=>{
     try{
       const {items,totalCount}=await listQualifications(key);
       const matches=items.filter(x=>cleanName(x.name).includes(cleanName(query))).slice(0,30);
-      return {statusCode:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=3600'},body:JSON.stringify({items:matches,loadedCount:items.length,totalCount})};
+      return {statusCode:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, max-age=3600'},body:JSON.stringify({items:matches,loadedCount:items.length,totalCount})};
     }catch(e){ return {statusCode:502,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify(errorBody(e,LIST_FAIL))}; }
   }
 
@@ -202,7 +207,7 @@ exports.handler=async(event)=>{
       qualificationName:qual.name,qualificationCode:qual.code,round:r.round,
       type:e.type,label:e.label,startDate:e.startDate,endDate:e.endDate,raw:e.raw
     })));
-    return {statusCode:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'public, max-age=3600'},body:JSON.stringify({
+    return {statusCode:200,headers:{'content-type':'application/json; charset=utf-8','cache-control':'private, max-age=3600'},body:JSON.stringify({
       source:'한국산업인력공단 국가자격 시험일정 조회 API',year,qualification:qual,
       totalCount:items.length,rounds:official.rounds,items,
       officialUrl:official.url,

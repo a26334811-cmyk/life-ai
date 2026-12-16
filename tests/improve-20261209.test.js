@@ -224,7 +224,7 @@ test('a kept copy can be deleted to free space, with a question first',async()=>
 /* #1221 #1222 */
 test('"모두 지우기" also removes the kept copies and tells the server to stop the reminder',async()=>{
   const calls=[];
-  const a=createApp(JSON.stringify({mainGoal:'x',nickname:'a'}),{search:'',confirm:true,fetch:async(url,o)=>{calls.push([url,o&&o.body]);return {ok:true,json:async()=>({})};}});
+  const a=createApp(JSON.stringify({mainGoal:'x',nickname:'a'}),{search:'',confirm:true,choice:'go',fetch:async(url,o)=>{calls.push([url,o&&o.body]);return {ok:true,json:async()=>({})};}});
   a.storage.set(BEFORE,'{"mainGoal":"old"}');a.storage.set(OLDER,'{"mainGoal":"older"}');a.storage.set('lifeAIPrototypeV5.damaged.2026-05-01','{bad');
   a.run('location.reload=()=>{}');
   await a.run('resetPrototype()');

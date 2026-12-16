@@ -20,9 +20,9 @@ test('decodeXml decodes the common entities',()=>{
   assert.equal(decodeXml(undefined),'');
 });
 
-test('both server functions use the shared XML helper',()=>{
+test('the server function uses the shared XML helper',()=>{
   const fs=require('node:fs');
-  for(const f of ['work24-jobs.js','qnet-schedule.js']){
+  for(const f of ['qnet-schedule.js']){
     const src=fs.readFileSync(require('node:path').join(__dirname,'..','netlify','functions',f),'utf8');
     assert.match(src,/require\('\.\/lib\/xml'\)/,f);
     assert.doesNotMatch(src,/function xmlText|function decodeXml/,f+' has no private copy');

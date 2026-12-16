@@ -28,6 +28,8 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; connect-src 'self'"
+    # the app never uses these; closing them keeps any future foreign code from asking (notifications are not in the list)
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 # The whole project folder is published, so hide everything that is not part of the app screen.
 # force = true makes these rules win even though the files really exist.
 [[redirects]]
@@ -98,6 +100,30 @@
 
 [[redirects]]
   from = "/README.txt"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.env.*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.github/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.gitignore"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify.toml"
   to = "/404.html"
   status = 404
   force = true

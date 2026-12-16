@@ -16,6 +16,9 @@ export default async (req) => {
     }
     if (req.method !== 'POST') return json(405, { message: '지원하지 않는 요청이에요.' });
 
+    // refuse a body that says it is too big before reading it (a missing or false header is still caught by the length check below)
+    const declared = Number(req.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > core.MAX_BODY_CHARS * 4) return json(413, { message: '요청이 너무 커요.' });
     const text = await req.text();
     if (text.length > core.MAX_BODY_CHARS) return json(413, { message: '요청이 너무 커요.' });
     let body;

@@ -12,10 +12,10 @@ test('the today card lists today\'s items with check boxes and an x/y counter',(
   add(a,{id:'a3',title:'내일 일정',date:'2026-05-11'});
   const html=a.run('todayTasksHTML()');
   assert.match(html,/오늘 1\/2개 완료/);
-  assert.match(html,/plannerToggle\('a1',koreaToday\(\)\)/);
-  assert.match(html,/plannerToggle\('a2',koreaToday\(\)\)/);
+  assert.match(html,/data-id="a1" onchange="plannerToggle\(this\.dataset\.id,koreaToday\(\)\)/);
+  assert.match(html,/data-id="a2" onchange="plannerToggle\(this\.dataset\.id,koreaToday\(\)\)/);
   assert.doesNotMatch(html,/내일 일정/);
-  assert.match(html,/<input type="checkbox" checked onchange="plannerToggle\('a2'/); // finished items stay visible
+  assert.match(html,/<input type="checkbox" checked data-id="a2" onchange="plannerToggle/); // finished items stay visible
 });
 
 test('checking the box uses plannerToggle for today and updates the counter',()=>{
