@@ -201,7 +201,7 @@ exports.handler=async(event)=>{
   try{
     const selectedCode=String(event.queryStringParameters?.code||'');
     const qual=/^\d{4}$/.test(selectedCode)&&name?{code:selectedCode,name}:await findQualification(key,name);
-    if(!qual) return {statusCode:404,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:`Q-Net 국가자격 종목 목록에서 “${name}”을 찾지 못했어요.`})};
+    if(!qual) return {statusCode:404,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:`Q-Net 국가자격 종목 목록에서 “${name}”을 찾지 못했어요. 철자를 확인하거나 이름 일부만 입력해 보세요. 국가기술자격 종목만 찾을 수 있어요.`,notFound:true})};
     const official=await fetchOfficialSchedule(key,qual,year);
     const items=official.rounds.flatMap(r=>r.events.map(e=>({
       qualificationName:qual.name,qualificationCode:qual.code,round:r.round,

@@ -949,7 +949,7 @@
       const name = [p.company, p.title].filter(Boolean).join(' · ');
       const stage = p.stage || '관심'; // a posting without a stage counts as 관심 on every screen
       if (['관심', '준비 중'].includes(stage) && inWindow(p.deadline) && !timePassed(p.deadline, p.deadlineTime)) add('job', name, '마감' + (validTime(p.deadlineTime) ? ' ' + p.deadlineTime : ''), p.deadline, 'jobHub', { guess: p.deadlineGuess === true });
-      if (p.interviewDate && !['합격', '불합격', '지원 취소'].includes(stage) && inWindow(p.interviewDate) && !timePassed(p.interviewDate, p.interviewTime)) add('interview', name, '면접' + (/^([01]\d|2[0-3]):[0-5]\d$/.test(p.interviewTime || '') ? ' ' + p.interviewTime : ''), p.interviewDate, 'jobHub');
+      if (p.interviewDate && !postingEventsOf(p).some(e => e.date === p.interviewDate && /면접/.test(e.label || '')) && !['합격', '불합격', '지원 취소'].includes(stage) && inWindow(p.interviewDate) && !timePassed(p.interviewDate, p.interviewTime)) add('interview', name, '면접' + (/^([01]\d|2[0-3]):[0-5]\d$/.test(p.interviewTime || '') ? ' ' + p.interviewTime : ''), p.interviewDate, 'jobHub');
       for (const e of postingEventsOf(p)) if (inWindow(e.date) && !timePassed(e.date, e.time)) add('step', name, e.label + (e.time ? ' ' + e.time : ''), e.date, 'jobHub');
     }
     for (const { schedule } of certSchedulesOf(s)) {
@@ -1261,7 +1261,7 @@
     certSchedulesOf, nextExam, upcomingAlerts, searchSchedule,
     MAX_TASKS, goalTaskNames, addGoalTask, renameGoalTask, removeGoalTask, resetGoalTasks,
     goalProgress,
-    firstUrl, cleanPostingUrl, urlSecretNames, stripUrlSecrets, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
+    firstUrl, backupProblemNames, cleanPostingUrl, urlSecretNames, stripUrlSecrets, parseShareParams, cleanTitle, extractDeadline, deadlineInRange, validTime, cleanPostingEvents, postingEventsOf, MAX_POSTING_EVENTS, POSTING_NOTES_MAX,
     FOCUS_MINUTES, FOCUS_MAX_MINUTES, isFocusMinutes, FOCUS_CATEGORIES, focusCategoryName, FOCUS_HISTORY_LIMIT,
     validDate, koreaDate, dateOffset, daysInMonth, weekStart, periodDates, scheduleItems,
     occurs, occurrencesByDate, isRepeating, isDone, toggleDone, skipOccurrence, habitStreak, isHabitRestDay,

@@ -313,3 +313,108 @@ test('the calendar does not show diary text, deleting a day warns about kept cop
   const b=app({jobPostings:[{id:'p',company:'가',title:'나',url:'https://www.saramin.co.kr/x',stage:'관심',tasks:[false,false,false,false]}]});
   assert.match(b.run("postingCardHTML(state.jobPostings[0])"),/www\.saramin\.co\.kr|saramin\.co\.kr/);
 });
+
+/* #1510 */
+test('sw.js carries a fingerprint of the app files, so every change reaches installed apps',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const sync=require('../scripts/sync-nested.js');
+  const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+  const m=sw.match(/const BUILD = '([0-9a-f]{12})';/);
+  assert.ok(m,'sw.js has a build stamp');
+  assert.equal(m[1],sync.buildStamp(),'the stamp is current: run node scripts/sync-nested.js after changing the app');
+});
+
+/* #1546 */
+test('there is a 404 page that leads back to the app, and it is copied for deployment',()=>{
+  const fs=require('node:fs'),path=require('node:path');
+  const page=fs.readFileSync(path.join(__dirname,'..','404.html'),'utf8');
+  assert.match(page,/href="\/"/);
+  assert.ok(fs.existsSync(path.join(__dirname,'..','LIFE_AI_v6_2_QNET_LIVE_FIXED (3)','life_ai_v6_2','404.html')));
+});
+
+/* #1299 #1480 #1479 */
+test('a weekday repeat that starts on a weekend opens the first Monday with a note; all weekdays cannot be switched off',async()=>{
+  const a=app({},{choice:'all'});
+  a.run('plannerOpenForm()');
+  fillForm(a,{title:'스터디',date:'2026-05-09',repeat:'weekdays'}); // a Saturday
+  await a.run('plannerSave()');
+  assert.equal(a.run('plannerSelected'),'2026-05-11');
+  assert.match(a.toasts.at(-1),/평일 일정이라 .*5월 11일 \(월\)부터 보여요/);
+  const b=app({journalSettings:{remind:true,time:'20:00',days:[3],push:false}});
+  b.run('journalChangeDay(3,false)');
+  assert.deepEqual(JSON.parse(b.run('JSON.stringify(journalSettings().days)')),[3]);
+  assert.match(b.toasts.at(-1),/요일을 하나 이상/);
+});
+
+/* #1410 */
+test('saving an entry with no title or no date says which one is missing',async()=>{
+  const a=app({});
+  a.run('plannerOpenForm()');
+  fillForm(a,{title:'',date:'2026-05-10'});
+  await a.run('plannerSave()');
+  assert.match(a.toasts.at(-1),/일정 제목을 적어 주세요/);
+  fillForm(a,{title:'치과',date:''});
+  await a.run('plannerSave()');
+  assert.match(a.toasts.at(-1),/날짜를 골라 주세요/);
+});
+
+/* #1379 #1385 #1391 #1394 #1466 */
+test('Today tab can postpone one-time items, Home counts overdue items, and an overdue item can be brought to today',()=>{
+  const a=app({plannerEntries:[{id:'t',title:'오늘 일',date:'2026-05-10',repeat:'none'},{id:'r',title:'매일',date:'2026-05-01',repeat:'daily'},{id:'o',title:'밀린 일',date:'2026-05-08',repeat:'none'}],
+    jobPostings:[{id:'late',company:'가',title:'나',deadline:'2026-05-10',deadlineTime:'09:00',stage:'관심',tasks:[false,false,false,false]}]});
+  const html=a.run('todayTasksHTML()');
+  assert.match(html,/오늘 일 내일로 미루기/);
+  assert.doesNotMatch(html,/매일 내일로 미루기/,'repeating entries have no postpone button');
+  assert.match(a.run('homeTodayHTML()'),/밀린 일정 1건/);
+  assert.doesNotMatch(a.run('homeNextDeadlinesHTML(state.jobPostings)'),/가 · 나/,'the closing time of today has passed (it is 12:00)');
+  a.run("plannerMoveToToday('o')");
+  assert.equal(a.run("state.plannerEntries.find(e=>e.id==='o').date"),'2026-05-10');
+});
+
+/* #1464 #1384 */
+test('the break length can be 5, 10 or 15 minutes, and the alert can be tried',()=>{
+  const a=app({focusSettings:{minutes:25,alarm:'vibrate',breakMinutes:10}});
+  a.run('focusBreakStart()');
+  assert.equal(a.run('focusBreakRemaining'),600);
+  a.run('focusChangeBreak(15)');
+  assert.equal(a.run('focusSettings().breakMinutes'),15);
+  a.run('focusChangeBreak(99)');
+  assert.equal(a.run('focusSettings().breakMinutes'),5,'a wrong value falls back to 5');
+  a.run('renderCalendar()');
+  assert.match(a.el('calendarContent').innerHTML,/알림 시험해 보기/);
+  a.run('focusTestAlarm()');
+  assert.equal(a.run('state.focusHistory?state.focusHistory.length:0'),0,'trying the alert makes no record');
+});
+
+/* #1467 #1470 #1476 */
+test('earlier days of a habit can be ticked, the posting list has a summary line, an exam period is listed once in the week',()=>{
+  const a=app({habits:[{id:'h',name:'운동',createdAt:'2026-04-01',checks:[]}],jobPostings:[{id:'a',company:'가',title:'x',stage:'관심',tasks:[false,false,false,false]},{id:'b',company:'나',title:'y',stage:'지원 완료',tasks:[false,false,false,false]},{id:'c',company:'다',title:'z',tasks:[false,false,false,false]}]});
+  a.run("habitToggle('h','2026-05-06')");
+  assert.deepEqual(JSON.parse(a.run("JSON.stringify(state.habits[0].checks)")),['2026-05-06']);
+  assert.match(a.run('habitPanelHTML()'),/지난 날 체크[\s\S]*5월 6일/);
+  assert.match(a.run('postingSummaryHTML(postingsForDisplay())'),/관심 2 · 지원 완료 1/);
+  const b=app({goalType:'cert',certSchedule:{qualification:{name:'전기기사'},rounds:[{round:'1회',events:[{type:'필기원서접수',label:'필기원서접수',startDate:'2026-05-10',endDate:'2026-05-14'}]}]}});
+  assert.equal(b.run("plannerAgenda().filter(e=>e.origin==='cert').length"),1);
+});
+
+/* #1376 #1553 #1324 */
+test('search and calendar open the posting card itself, and the month grid does not swipe tabs',()=>{
+  const a=app({jobPostings:[{id:'p1',company:'가나',title:'공고',deadline:'2026-05-20',stage:'관심',tasks:[false,false,false,false]}]});
+  a.run("plannerSearchRun('가나')");
+  assert.match(a.el('plannerSearchResults')?a.el('plannerSearchResults').innerHTML:a.run("plannerSearchResultsHTML?plannerSearchResultsHTML('가나'):''"),/data-id="p1"/);
+  assert.match(html,/<div class="planner-grid" data-no-swipe>/);
+});
+
+/* #1546 #1366 */
+test('the first screen offers to load a backup, and there is one file box for the whole app',()=>{
+  assert.match(html,/백업 파일이 있어요 · 불러오기/);
+  assert.equal((html.match(/id="lifeAIBackupFile"/g)||[]).length,1);
+});
+
+/* #1558 */
+test('an interview written twice (date box and step) is shown once',()=>{
+  const a=app({jobPostings:[{id:'p',company:'가',title:'나',stage:'면접',interviewDate:'2026-05-12',events:[{id:'e',label:'1차 면접',date:'2026-05-12',time:''}],tasks:[false,false,false,false]}]});
+  const titles=JSON.parse(a.run("JSON.stringify(plannerForDate('2026-05-12').map(e=>e.title))"));
+  assert.equal(titles.length,1);
+  assert.match(titles[0],/1차 면접/);
+});

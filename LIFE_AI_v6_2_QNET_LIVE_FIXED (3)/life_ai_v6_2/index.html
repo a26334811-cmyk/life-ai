@@ -249,6 +249,9 @@
 .search-date{flex:none;min-width:84px;font-weight:700;color:#1763db}
 .task-edit-row{display:flex;gap:8px;align-items:center;margin:8px 0}
 .task-edit-row .btn{width:auto;flex:none;min-height:44px}
+.habit-past summary{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--muted);cursor:pointer}
+.habit-past-days{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.habit-past-day{width:auto!important;min-height:44px;padding:8px 12px;font-size:13px}
 .task-edit-row input{flex:1;min-width:0;padding:10px;border:1px solid var(--line,#dfe6f0);border-radius:12px;font:inherit}
 #calendarContent{touch-action:pan-y pinch-zoom}
 @keyframes planner-slide-next{from{opacity:.2;transform:translateX(28px)}to{opacity:1;transform:none}}
@@ -441,6 +444,8 @@ h3{font-size:16px;line-height:1.4}
 #focusPanel .focus-options select{font-size:16px}
 #plannerDayList{scroll-margin-top:72px}
 .app:has(~ #saveFailBanner:not([hidden])),body:has(#saveFailBanner:not([hidden])) .app{padding-top:84px}
+.timer-strip{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(78px + env(safe-area-inset-bottom,0px));min-height:44px;padding:8px 16px;border:0;border-radius:999px;background:#17324a;color:#fff;font-size:14px;font-weight:700;z-index:25;box-shadow:0 4px 14px rgba(23,50,74,.28);cursor:pointer}
+.timer-strip[hidden]{display:none}
 .update-banner-close{position:fixed;left:calc(50% + min(195px,calc(50% - 18px)) - 46px);bottom:calc(144px + env(safe-area-inset-bottom,0px) + 2px);width:44px;height:44px;border:0;border-radius:14px;background:transparent;color:#fff;font-size:18px;font-weight:800;cursor:pointer;z-index:32}
 .update-banner-close[hidden]{display:none}
 .update-banner{padding-right:52px}
@@ -569,7 +574,7 @@ h3{font-size:16px;line-height:1.4}
   </section>
 
   <section id="home" class="screen">
-    <div class="topbar"><div><div class="logo" style="margin:0">LIFE AI</div><strong id="hello">안녕하세요 👋</strong></div></div>
+    <div class="topbar"><div><div class="logo" style="margin:0">LIFE AI</div><strong id="hello" tabindex="-1">안녕하세요 👋</strong></div></div>
     <div id="homeContent"></div>
   </section>
 
@@ -692,6 +697,7 @@ h3{font-size:16px;line-height:1.4}
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<button type="button" id="timerStrip" class="timer-strip" hidden onclick="focusOpenTimer()"></button>
 <input id="lifeAIBackupFile" type="file" accept=".json,application/json" style="display:none" onchange="importLifeAIBackup(this)" />
 <div id="saveFailBanner" class="save-fail-banner" role="alert" hidden><span>기록을 저장하지 못했어요. 지금 닫으면 방금 입력한 내용이 사라질 수 있어요.</span><button type="button" onclick="exportLifeAIBackup()">지금 백업</button></div>
 <button type="button" id="updateBanner" class="update-banner" hidden onclick="location.reload()">새 버전이 있어요. 눌러서 새로고침</button><button type="button" id="updateBannerClose" class="update-banner-close" hidden aria-label="새 버전 안내를 나중에 보기" onclick="dismissUpdateBanner()">✕</button>
@@ -702,7 +708,7 @@ h3{font-size:16px;line-height:1.4}
    If a function the page needs is missing, drop the saved logic.js and reload once to fetch the matching file.
    Keep this list equal to every LifeLogic.<name> used below (a test checks it). */
 (function(){
-  var need=['BACKUP_FORMAT','BACKUP_VERSION','FOCUS_CATEGORIES','FOCUS_HISTORY_LIMIT','FOCUS_MINUTES','MAX_GOALS','MAX_POSTING_EVENTS','MAX_TASKS','POSTING_NOTES_MAX','STATE_SCHEMA_VERSION','addGoalTask','backupConfirmText','backupNudge','canAddGoal','certSchedulesOf','cleanPostingEvents','cleanPostingUrl','cleanTitle','dateOffset','daysInMonth','deadlineInRange','describeRecords','extractDeadline','findGoalByTitle','firstUrl','focusCategoryName','focusMinutes','goalCount','goalList','goalProgress','goalTaskNames','habitStreak','isDone','isFocusMinutes','isHabitRestDay','isRepeating','koreaDate','migrateState','nextExam','occurrencesByDate','occurs','parkActiveGoal','parseShareParams','periodDates','postingEventsOf','readBackup','removeGoal','removeGoalTask','renameGoalTask','resetGoalTasks','restoreParkedGoal','resumeFocus','sanitizeState','scheduleItems','searchSchedule','skipOccurrence','stepTab','swipeDirection','switchGoal','toggleDone','upcomingAlerts','validDate','validTime','weekStart','holidayName','HOLIDAY_YEARS','hasUserData','urlSecretNames','stripUrlSecrets','JOURNAL_MOODS','JOURNAL_TEXT_MAX','cleanJournalEntries','cleanJournalSettings','journalEntryOn','journalMood','journalReminderDue','journalStats','journalStreak'];
+  var need=['BACKUP_FORMAT','BACKUP_VERSION','FOCUS_CATEGORIES','FOCUS_HISTORY_LIMIT','FOCUS_MINUTES','MAX_GOALS','MAX_POSTING_EVENTS','MAX_TASKS','POSTING_NOTES_MAX','STATE_SCHEMA_VERSION','addGoalTask','backupConfirmText','backupNudge','canAddGoal','certSchedulesOf','cleanPostingEvents','cleanPostingUrl','cleanTitle','dateOffset','daysInMonth','deadlineInRange','describeRecords','extractDeadline','findGoalByTitle','firstUrl','focusCategoryName','focusMinutes','goalCount','goalList','goalProgress','goalTaskNames','habitStreak','isDone','isFocusMinutes','isHabitRestDay','isRepeating','koreaDate','migrateState','nextExam','occurrencesByDate','occurs','parkActiveGoal','parseShareParams','periodDates','postingEventsOf','readBackup','removeGoal','removeGoalTask','renameGoalTask','resetGoalTasks','restoreParkedGoal','resumeFocus','sanitizeState','scheduleItems','searchSchedule','skipOccurrence','stepTab','swipeDirection','switchGoal','toggleDone','upcomingAlerts','validDate','validTime','weekStart','holidayName','HOLIDAY_YEARS','hasUserData','urlSecretNames','stripUrlSecrets','backupProblemNames','JOURNAL_MOODS','JOURNAL_TEXT_MAX','cleanJournalEntries','cleanJournalSettings','journalEntryOn','journalMood','journalReminderDue','journalStats','journalStreak'];
   var logic=typeof LifeLogic!=='undefined'?LifeLogic:null;
   var flag='lifeAILogicReload';
   if(logic&&need.every(function(n){return logic[n]!==undefined;})){try{sessionStorage.removeItem(flag);}catch(e){}return;}
@@ -847,9 +853,10 @@ if(savedState){
     if(cleaned.dropped.length){
       // Keep the untouched original so nothing is lost, and tell the user once (only if it was really kept).
       const partlyArchived=archiveDamagedState(savedState);
+      const skippedNames=LifeLogic.backupProblemNames(cleaned.dropped);
       startupNotice=partlyArchived
-        ?'저장된 기록 일부가 올바르지 않아 건너뛰었어요. 원본은 이 기기에 따로 남겨 두었어요. (MY 화면에서 내려받을 수 있어요)'
-        :'저장된 기록 일부가 올바르지 않아 건너뛰었어요. 원본을 따로 보관하지 못했어요. 저장 공간을 확인해 주세요.';
+        ?'저장된 기록 일부('+skippedNames+')가 올바르지 않아 건너뛰었어요. 원본은 이 기기에 따로 남겨 두었어요. (MY 화면에서 내려받을 수 있어요)'
+        :'저장된 기록 일부('+skippedNames+')가 올바르지 않아 건너뛰었어요. 원본을 따로 보관하지 못했어요. 저장 공간을 확인해 주세요.';
       startupNoticeMs=6000;
       if(!partlyArchived){startupDamage={raw:savedState,archived:false,partial:true};lifeAIHoldSaves=true;} // the first save would erase the broken part for good
     }
@@ -1467,6 +1474,7 @@ function go(id,mode){
   recordScreenHistory(id,mode);
   if(id==='cert'&&currentScreen&&currentScreen!=='cert')certReturnTo=currentScreen;
   currentScreen=id;
+  try{focusUpdateUI();}catch(e){} // the small timer line follows the screen
   renderedDay=koreaToday();
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(id).classList.add('active');
@@ -1487,7 +1495,8 @@ function go(id,mode){
   if(id==='policy') renderIncomeState();
   // Move keyboard/screen-reader focus to the new screen's heading so the change is announced and Tab continues from there.
   try{
-    const heading=document.getElementById(id).querySelector('h1,h2');
+    // on Home the first big heading is a card in the middle of the page: start from the greeting at the top instead
+    const heading=id==='home'?(document.getElementById('hello')||document.getElementById(id).querySelector('h1,h2')):document.getElementById(id).querySelector('h1,h2');
     if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}
   }catch(e){}
   requestAnimationFrame(() => {
@@ -1723,7 +1732,7 @@ function renderHome(){
 /* The one or two not-yet-applied postings (관심·준비 중) whose deadline is today or later, nearest first, as "회사 · 공고명 · D-3". */
 function homeNextDeadlinesHTML(jobs){
   const today=koreaToday();
-  return jobs.filter(p=>p&&typeof p==='object'&&['관심','준비 중'].includes(p.stage||'관심')&&LifeLogic.validDate(p.deadline)&&p.deadline>=today)
+  return jobs.filter(p=>p&&typeof p==='object'&&['관심','준비 중'].includes(p.stage||'관심')&&LifeLogic.validDate(p.deadline)&&p.deadline>=today&&!(p.deadline===today&&LifeLogic.validTime(p.deadlineTime)&&koreaNowTime()>p.deadlineTime)) // today's deadline whose closing time has gone is not "soon"
     .sort(postingDeadlineCompare).slice(0,2)
     .map(p=>`<span class="meta">⏰ ${esc(p.company)} · ${esc(p.title)} · ${esc(daysUntil(p.deadline))}</span>`).join('');
 }
@@ -1752,6 +1761,7 @@ function upcomingBannerHTML(){
   const rows=list.slice(0,4).map(a=>`<button type="button" class="alert-row${a.left<=0?' today':''}" onclick="go('${a.go}')"><span class="alert-when">${alertWhen(a.left)}</span><span><strong>${icon[a.kind]||'📌'} ${esc(a.title)}</strong><br><span class="meta">${esc([a.label,fmtDate(a.date),a.guess?'확인 필요':''].filter(Boolean).join(' · '))}</span></span></button>`).join('');
   return `<div class="card urgent-postings" role="note"><h3>⏰ 곧 다가오는 일정 ${list.length}건</h3>${soon?`<p class="meta">오늘·내일 챙길 일정이 ${soon}건 있어요.</p>`:''}${rows}${list.length>4?`<p class="meta">외 ${list.length-4}건</p>`:''}</div>`;
 }
+function homeOpenOverdue(){plannerActiveTab='today';go('calendar');plannerReveal('overduePanel');}
 /* "Today" card on the home screen: today's own entries and habits, checked right here. */
 function homeTodayHTML(){
   const today=koreaToday();
@@ -1759,11 +1769,13 @@ function homeTodayHTML(){
   const habits=habitEntries().filter(h=>habitCheckedOn(h,today)||!LifeLogic.isHabitRestDay(h,today)); // habits resting today are left out
   const total=entries.length+habits.length;
   const done=entries.filter(e=>e.done).length+habits.filter(h=>habitCheckedOn(h,today)).length;
+  const overdueCount=plannerOverdue().length;
+  const overdueLine=overdueCount?`<button type="button" class="btn ghost home-overdue" onclick="homeOpenOverdue()">⏳ 밀린 일정 ${overdueCount}건 · 보기</button>`:'';
   const focusLine=`<p class="meta" id="homeFocusToday">⏱ 오늘 집중 ${LifeLogic.focusMinutes(focusHistory(),x=>x.date===today)}분</p>`;
-  if(!total)return `<div class="card home-today"><h3>✅ 오늘 할 일</h3><p class="meta">오늘 등록한 일정과 습관이 아직 없어요.</p>${focusLine}<button class="btn secondary" onclick="plannerOpenForm();go('calendar')">＋ 일정 추가</button></div>`;
+  if(!total)return `<div class="card home-today"><h3>✅ 오늘 할 일</h3><p class="meta">오늘 등록한 일정과 습관이 아직 없어요.</p>${focusLine}${overdueLine}<button class="btn secondary" onclick="plannerOpenForm();go('calendar')">＋ 일정 추가</button></div>`;
   const entryRows=entries.map(e=>`<label class="check"><input type="checkbox" ${e.done?'checked':''} data-id="${esc(e.id)}" onchange="homeToggleEntry(this.dataset.id)"><span><strong class="${e.done?'done-text':''}">${esc(e.title)}</strong>${e.time?` <span class="meta">${esc(e.time)}</span>`:''}</span></label>`).join('');
   const habitRows=habits.map(h=>{const on=Array.isArray(h.checks)&&h.checks.includes(today);return `<label class="check"><input type="checkbox" ${on?'checked':''} data-id="${esc(h.id)}" onchange="homeToggleHabit(this.dataset.id)"><span><strong class="${on?'done-text':''}">🌱 ${esc(h.name)}</strong></span></label>`;}).join('');
-  return `<div class="card home-today"><h3>✅ 오늘 할 일 <span class="meta">${done}/${total}</span></h3>${focusLine}${entryRows}${habitRows}<button class="btn ghost" onclick="go('calendar')">일정·습관 전체 보기</button></div>`;
+  return `<div class="card home-today"><h3>✅ 오늘 할 일 <span class="meta">${done}/${total}</span></h3>${focusLine}${entryRows}${habitRows}${overdueLine}<button class="btn ghost" onclick="go('calendar')">일정·습관 전체 보기</button></div>`;
 }
 /* A check box is drawn again after it is ticked, so the one the keyboard was on disappears. Redraw, then give the focus
    back to the new copy of the same box (found by its onchange text, which holds its id or number). */
@@ -1996,6 +2008,8 @@ function holidayTableNote(){
   return `<p class="meta holiday-table-note">ℹ ${year}년의 설날·부처님오신날·추석은 아직 달력에 표시하지 못해요. 다른 공휴일만 빨갛게 보여요.</p>`;
 }
 /* The posting steps and exam dates are worked out once per screen (not once per day cell) and handed to plannerForDate. */
+/* The same interview written twice (the "면접 날짜" box and a "1차 면접" step on that day) is shown once: as the step. */
+function interviewAlsoStep(p){return LifeLogic.postingEventsOf(p).some(e=>e.date===p.interviewDate&&/면접/.test(e.label||''));}
 function plannerExternalContext(){
   const postings=Array.isArray(state.jobPostings)?state.jobPostings.filter(Boolean):[];
   return {
@@ -2008,7 +2022,7 @@ function plannerForDate(date,ownList,ext){
   const ctx=ext||plannerExternalContext();
   const own=(ownList||plannerEntries().filter(e=>plannerOccurs(e,date))).map(e=>({...e,origin:'personal',done:LifeLogic.isDone(e,date)}));
   const jobs=ctx.postings.filter(x=>x.deadline===date&&(!x.stage||['관심','준비 중'].includes(x.stage))).map(x=>({title:x.company+' · '+x.title+' 마감'+(x.deadlineGuess===true?' (확인 필요)':''),date,category:'job',origin:'external',postingId:x.id,time:LifeLogic.validTime(x.deadlineTime)?x.deadlineTime:''}));
-  const interviews=ctx.postings.filter(x=>x.interviewDate===date&&!['합격','불합격','지원 취소'].includes(x.stage)).map(x=>({title:x.company+' · '+x.title+' 면접',date,category:'job',origin:'external',postingId:x.id,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(x.interviewTime||'')?x.interviewTime:''}));
+  const interviews=ctx.postings.filter(x=>x.interviewDate===date&&!interviewAlsoStep(x)&&!['합격','불합격','지원 취소'].includes(x.stage)).map(x=>({title:x.company+' · '+x.title+' 면접',date,category:'job',origin:'external',postingId:x.id,time:/^([01]\d|2[0-3]):[0-5]\d$/.test(x.interviewTime||'')?x.interviewTime:''}));
   // Looked-up exam dates: registration and exam periods only. origin 'cert' (not 'external') keeps them out of the "check first" list.
   const steps=ctx.steps.filter(({e})=>e.date===date).map(({x,e})=>({title:x.company+' · '+x.title+' '+e.label,date,category:'job',origin:'external',postingId:x.id,time:e.time}));
   const certs=ctx.certs
@@ -2091,7 +2105,10 @@ async function plannerEdit(id,date){
 async function plannerSave(){
   const get=id=>document.getElementById(id)?.value.trim()||'';
   const title=get('plannerTitle'),date=get('plannerDate'),time=get('plannerTime'),category=get('plannerCategory'),repeat=get('plannerRepeat'),until=get('plannerUntil'),priority=get('plannerPriority');
-  if(!title||title.length>120||!LifeLogic.validDate(date)){toast('제목(120자 이하)과 날짜를 확인해 주세요.');return;}
+  // say which box is the problem and put the cursor there
+  if(!title){toast('일정 제목을 적어 주세요.');document.getElementById('plannerTitle')?.focus?.();return;}
+  if(title.length>120){toast('제목은 120자 이하로 적어 주세요.');document.getElementById('plannerTitle')?.focus?.();return;}
+  if(!LifeLogic.validDate(date)){toast('날짜를 골라 주세요.');document.getElementById('plannerDate')?.focus?.();return;}
   const editingId=plannerEditing,occurrence=plannerEditingDate;
   const before=plannerEntries().find(e=>e.id===editingId);
   // 반복 일정은 plannerEdit에서 고른 범위('one'=이번 일정만, 'all'=모든 반복 일정)를 따른다.
@@ -2185,15 +2202,25 @@ function plannerSearchResultsHTML(){
   const list=LifeLogic.searchSchedule(state,q,koreaToday());
   if(!list.length)return '<p class="meta">찾은 일정이 없어요.</p>';
   const icon={entry:'📌',job:'💼',cert:'🏅'};
-  return list.map(r=>`<button type="button" class="search-result" data-kind="${esc(r.kind)}" data-date="${esc(r.date)}" onclick="plannerSearchOpen(this.dataset.kind,this.dataset.date)"><span class="search-date">${r.date?esc(fmtDate(r.date)):'날짜 없음'}</span><span><strong>${icon[r.kind]||'📌'} ${esc(r.title)}</strong>${r.sub?`<br><span class="meta">${esc(r.sub)}</span>`:''}</span></button>`).join('');
+  return list.map(r=>`<button type="button" class="search-result" data-kind="${esc(r.kind)}" data-date="${esc(r.date)}" data-id="${esc(r.id||'')}" onclick="plannerSearchOpen(this.dataset.kind,this.dataset.date,this.dataset.id)"><span class="search-date">${r.date?esc(fmtDate(r.date)):'날짜 없음'}</span><span><strong>${icon[r.kind]||'📌'} ${esc(r.title)}</strong>${r.sub?`<br><span class="meta">${esc(r.sub)}</span>`:''}</span></button>`).join('');
 }
 function plannerSearchRun(value){
   plannerSearchQuery=String(value||'').slice(0,60);
   const box=document.getElementById('plannerSearchResults');
   if(box)box.innerHTML=plannerSearchResultsHTML(); // only the result list is redrawn, so typing is not interrupted
 }
-function plannerSearchOpen(kind,date){
-  if(kind==='job'){go('jobHub');return;}
+/* Opens the job screen with that posting's card unfolded and in view (an ended posting's group is opened too). */
+function openPostingCard(id){
+  go('jobHub');
+  const p=id&&Array.isArray(state.jobPostings)?state.jobPostings.find(x=>x&&x.id===id):null;
+  if(!p)return;
+  if(postingIsEnded(p,koreaToday()))endedPostingsOpen=true;
+  jobHubRerender(id);
+  const card=[...(document.querySelectorAll?.('#savedPostings details[data-posting]')||[])].find(d=>d.dataset.posting===id);
+  if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function plannerSearchOpen(kind,date,id){
+  if(kind==='job'){openPostingCard(id);return;}
   if(LifeLogic.validDate(date))plannerGoToDate(date);
 }
 function plannerSearchHTML(){
@@ -2231,6 +2258,15 @@ function plannerPostpone(id){
   if(!persistOrRollback('plannerEntries',snapshot))return;
   plannerKeepTyping(renderCalendar);toast('일정을 '+movedTo+'로 미뤘어요.');
 }
+/* An overdue one-time entry is brought to today (time and category stay). A failed save puts it back. */
+function plannerMoveToToday(id){
+  const e=plannerEntries().find(x=>x.id===id);
+  if(!e||LifeLogic.isRepeating(e))return;
+  const snapshot=JSON.stringify(plannerEntries());
+  e.date=koreaToday();
+  if(!persistOrRollback('plannerEntries',snapshot)){plannerKeepTyping(renderCalendar);return;}
+  plannerKeepTyping(renderCalendar);toast('일정을 오늘로 옮겼어요.');
+}
 function plannerEscapeAttr(s){return esc(String(s||''));}
 let focusTickTimer=null,focusEndTimer=null;
 let focusDeadline=0;
@@ -2244,7 +2280,13 @@ function focusDoneText(){return focusDoneMinutes?'✅ '+focusDoneMinutes+'분 �
 
 /* The 5-minute break after a finished session. It is a separate countdown: it never touches the saved
    focus duration, is not written to the focus history and is not saved (a reload simply ends the break). */
-const FOCUS_BREAK_SECONDS=300;
+const FOCUS_BREAK_SECONDS=300; // the default; the user can pick 5, 10 or 15 minutes (focusSettings().breakMinutes)
+function focusBreakMinutes(){const m=Number(state.focusSettings&&state.focusSettings.breakMinutes);return [5,10,15].includes(m)?m:5;}
+function focusChangeBreak(value){
+  const m=Number(value);
+  focusSettings().breakMinutes=[5,10,15].includes(m)?m:5;
+  persistState();
+}
 let focusBreakInterval=null;
 let focusBreakDeadline=0;
 let focusBreakRemaining=0;
@@ -2256,8 +2298,8 @@ function focusBreakStop(){
 }
 function focusBreakStart(){
   focusBreakStop();
-  focusBreakDeadline=Date.now()+FOCUS_BREAK_SECONDS*1000;
-  focusBreakRemaining=FOCUS_BREAK_SECONDS;
+  focusBreakDeadline=Date.now()+focusBreakMinutes()*60*1000;
+  focusBreakRemaining=focusBreakMinutes()*60;
   focusBreakSchedule();
   focusUpdateUI();
 }
@@ -2277,7 +2319,7 @@ function focusBreakTick(){
   focusAskAfterBreak();
 }
 async function focusAskAfterFinish(){
-  const choice=await uiChoice('집중을 마쳤어요! 잠깐 쉬어갈까요?',[{label:'☕ 5분 쉬기',value:'break',kind:'primary'},{label:'한 번 더 집중',value:'again'}],{title:'수고했어요'});
+  const choice=await uiChoice('집중을 마쳤어요! 잠깐 쉬어갈까요?',[{label:'☕ '+focusBreakMinutes()+'분 쉬기',value:'break',kind:'primary'},{label:'한 번 더 집중',value:'again'}],{title:'수고했어요'});
   if(focusRunning||focusBreakActive())return;
   if(choice==='break')focusBreakStart();
   else if(choice==='again'){focusPrimeSound();focusStartPause();}
@@ -2299,6 +2341,15 @@ function focusFormat(seconds){
   const n=Math.max(0,Math.ceil(seconds));
   return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 }
+/* A small line on every other screen: the timer (or the break) that is running, and a tap goes back to it. */
+function focusUpdateStrip(onBreak,clockText){
+  const strip=document.getElementById('timerStrip');
+  if(!strip)return;
+  const show=(focusRunning||onBreak)&&!(currentScreen==='calendar'&&plannerActiveTab==='today');
+  strip.hidden=!show;
+  if(show){const text=(onBreak?'☕ 쉬는 시간 ':'⏱ 집중 ')+clockText+' · 눌러서 타이머로';if(strip.textContent!==text)strip.textContent=text;}
+}
+function focusOpenTimer(){plannerActiveTab='today';go('calendar');}
 function focusUpdateUI(){
   const clock=document.getElementById('focusClock'),button=document.getElementById('focusStart');
   const onBreak=focusBreakActive();
@@ -2307,6 +2358,7 @@ function focusUpdateUI(){
   if(clock&&clock.textContent!==clockText)clock.textContent=clockText;
   if(clock&&typeof clock.setAttribute==='function')clock.setAttribute('aria-label',onBreak?'남은 쉬는 시간':'남은 집중 시간');
   if(button&&button.textContent!==buttonText)button.textContent=buttonText;
+  focusUpdateStrip(onBreak,clockText);
   const doneNote=document.getElementById('focusDoneNote'),doneText=focusDoneText();
   if(doneNote&&doneNote.textContent!==doneText)doneNote.textContent=doneText;
   // Show the countdown in the browser tab title so a hidden tab still tells the time.
@@ -2428,13 +2480,13 @@ if(typeof document.addEventListener==='function')document.addEventListener('visi
 async function focusChangeMinutes(value){
   if(value==='custom'){
     const typed=await uiPrompt('집중할 시간을 분 단위로 입력해 주세요. (1~180분)',String(focusSettings().minutes),{title:'집중 시간 직접 입력',maxLength:3});
-    if(typed===null||typed===undefined){renderCalendar();return;}
+    if(typed===null||typed===undefined){plannerKeepTyping(renderCalendar);return;}
     value=String(typed).trim();
-    if(!LifeLogic.isFocusMinutes(value)){toast('1~180 사이의 숫자(분)를 입력해 주세요.');renderCalendar();return;}
+    if(!LifeLogic.isFocusMinutes(value)){toast('1~180 사이의 숫자(분)를 입력해 주세요.');plannerKeepTyping(renderCalendar);return;}
   }
   const previous=Number(focusSettings().minutes);
   if(focusBreakActive())focusBreakStop();
-  if((focusRunning||(focusRemaining>0&&focusRemaining<previous*60))&&!await uiConfirm('집중 시간을 변경하면 진행 중인 타이머가 초기화돼요. 변경할까요?',{title:'집중 시간 변경',ok:'변경하기'})){renderCalendar();return;}
+  if((focusRunning||(focusRemaining>0&&focusRemaining<previous*60))&&!await uiConfirm('집중 시간을 변경하면 진행 중인 타이머가 초기화돼요. 변경할까요?',{title:'집중 시간 변경',ok:'변경하기'})){plannerKeepTyping(renderCalendar);return;}
   focusStopTimer();
   focusDoneMinutes=0;
   focusSettings().minutes=Number(value);
@@ -2479,8 +2531,18 @@ function focusSleepSound(){
   }catch(e){}
 }
 function focusNotify(){
-  const mode=focusSettings().alarm;
   focusShowNotification();
+  focusAlarmEffect();
+}
+/* The "try it" button: shows the chosen alert once (sound, vibration or flash) without a notification and without any record. */
+function focusTestAlarm(){
+  focusPrimeSound();
+  setTimeout(focusAlarmEffect,150);
+  const mode=focusSettings().alarm;
+  toast(mode==='silent'?'무음으로 설정돼 있어서 아무것도 울리지 않아요.':mode==='vibrate'&&!focusCanVibrate()?'이 기기는 진동을 지원하지 않아요. 소리나 화면 깜빡임으로 바꿔 보세요.':'지금 고른 방식으로 한 번 알려 드려요.');
+}
+function focusAlarmEffect(){
+  const mode=focusSettings().alarm;
   const panel=document.getElementById('focusPanel');
   if(panel){panel.classList.remove('focus-flash');void panel.offsetWidth;if(mode==='flash')panel.classList.add('focus-flash');}
   if(mode==='vibrate'&&navigator.vibrate)navigator.vibrate([250,150,250,150,450]);
@@ -2671,6 +2733,9 @@ function progressInsightsHTML(){
   </div>`;
 }
 let focusHistoryOpen=false;
+/* how many of the latest focus records are listed (5 first, then 10 more at a time, so an old wrong record can still be deleted) */
+let focusHistoryShown=5;
+function focusHistoryMore(){focusHistoryShown+=10;focusHistoryOpen=true;focusHistoryRefresh();}
 function focusHistoryRefresh(){renderCalendar();}
 /* Add a session done without the timer. completedAt starts with "manual-" so it never matches a timer session. */
 function focusHistoryAdd(){
@@ -2717,7 +2782,8 @@ function focusHistoryHTML(){
     <details class="focus-history-more" ${focusHistoryOpen?'open':''} ontoggle="focusHistoryOpen=this.open"><summary>목표별 기록·최근 활동 보기</summary><h4>목표별 누적 집중</h4>
     ${breakdown.map(x=>`<p class="meta">${x.label}: ${Math.floor(x.minutes/60)}시간 ${x.minutes%60}분</p>`).join('')}
     <p class="meta">타이머가 0초까지 완료된 세션이 자동으로 기록됩니다. 중간에 종료한 시간은 포함하지 않으며, 타이머 없이 한 공부는 아래에서 직접 추가할 수 있어요.</p>
-    ${history.slice(0,5).map(x=>`<div class="planner-item"><p class="meta" style="margin:0">${esc(plannerDateText(x.date))} · ${esc(categories[x.category]||'기타')} · ${Number(x.minutes)||0}분</p>${x.completedAt?`<button class="btn ghost habit-remove" aria-label="${esc(x.date)} ${Number(x.minutes)||0}분 기록 삭제" data-id="${esc(x.completedAt)}" onclick="focusHistoryRemove(this.dataset.id)">삭제</button>`:''}</div>`).join('')}
+    ${history.slice(0,focusHistoryShown).map(x=>`<div class="planner-item"><p class="meta" style="margin:0">${esc(plannerDateText(x.date))} · ${esc(categories[x.category]||'기타')} · ${Number(x.minutes)||0}분</p>${x.completedAt?`<button class="btn ghost habit-remove" aria-label="${esc(x.date)} ${Number(x.minutes)||0}분 기록 삭제" data-id="${esc(x.completedAt)}" onclick="focusHistoryRemove(this.dataset.id)">삭제</button>`:''}</div>`).join('')}
+    ${history.length>focusHistoryShown?`<button type="button" class="btn ghost" onclick="focusHistoryMore()">이전 기록 더 보기 (${history.length-focusHistoryShown}개 남음)</button>`:''}
     <h4>기록 직접 추가</h4>
     <div class="planner-form">
       <label>날짜<input id="focusManualDate" type="date" value="${today}" max="${today}"></label>
@@ -2748,7 +2814,8 @@ function focusPanelHTML(){
     </select></label>
     </div><details class="focus-more"><summary>알림 및 사용 안내</summary><div class="focus-options focus-alarm-options"><label>완료 알림<select onchange="focusChangeAlarm(this.value)">
       ${[['vibrate','📳 진동 (기본)'],['sound','🔊 소리'],['flash','✨ 화면 깜빡임'],['silent','🔕 무음']].map(([value,label])=>`<option value="${value}" ${cfg.alarm===value?'selected':''}>${label}</option>`).join('')}
-    </select></label></div>
+    </select></label><label>쉬는 시간<select onchange="focusChangeBreak(this.value)">${[5,10,15].map(m=>`<option value="${m}" ${focusBreakMinutes()===m?'selected':''}>${m}분</option>`).join('')}</select></label></div>
+    <button type="button" class="btn ghost" onclick="focusTestAlarm()">🔔 알림 시험해 보기</button>
     <p class="meta" id="focusAlarmNote">${focusAlarmDescription()}</p>
     <label class="check focus-notify"><input type="checkbox" ${cfg.notify?'checked':''} onchange="focusChangeNotify(this.checked)"><span>화면이 가려져 있을 때 브라우저 알림도 받기</span></label>
     <label class="check focus-notify"><input type="checkbox" id="focusKeepAwake" ${cfg.keepAwake?'checked':''} onchange="focusChangeKeepAwake(this.checked)"><span>집중하는 동안 화면 켜 두기 (지원하는 기기만)</span></label>
@@ -2838,13 +2905,18 @@ function habitRestToggle(id){
   habit.restDates=rest.includes(today)?rest.filter(d=>d!==today):[...rest,today].sort();
   commitOrUndo('habits',snapshot,renderCalendar);
 }
+/* "Earlier days": the last 7 days before yesterday can be ticked too (a day that was forgotten). Future days stay closed. */
+function habitPastDaysHTML(h,today){
+  const days=[2,3,4,5,6,7].map(n=>plannerDateOffset(today,-n));
+  return `<details class="habit-past"><summary>지난 날 체크</summary><div class="habit-past-days">${days.map(d=>{const on=habitCheckedOn(h,d);return `<button type="button" class="btn ghost habit-past-day" aria-pressed="${on}" aria-label="${esc(h.name)} ${esc(plannerShortDate(d))} ${on?'체크 취소':'체크'}" data-id="${esc(h.id)}" data-date="${d}" onclick="habitToggle(this.dataset.id,this.dataset.date)">${on?'✓ ':''}${esc(plannerShortDate(d))}</button>`;}).join('')}</div></details>`;
+}
 function habitPanelHTML(){
   const today=koreaToday(),yesterday=plannerDateOffset(today,-1),habits=habitEntries();
   const counted=habits.filter(h=>habitCheckedOn(h,today)||!LifeLogic.isHabitRestDay(h,today)); // habits resting today are not counted
   const completed=counted.filter(h=>habitCheckedOn(h,today)).length;
   return `<div class="card"><h3>🌱 오늘의 습관</h3>
     <p class="meta">오늘 ${completed}/${counted.length}개 실천했어요. 내 속도대로 이어가요.</p>
-    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" aria-label="${esc(h.name)} 어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}" onclick="habitToggleYesterday(this.dataset.id)">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p></div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
+    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" aria-label="${esc(h.name)} 어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}" onclick="habitToggleYesterday(this.dataset.id)">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p>${habitPastDaysHTML(h,today)}</div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
     <details class="habit-add" ${habitAddOpen?'open':''} ontoggle="habitAddOpen=this.open"><summary>＋ 습관 추가</summary><div class="planner-form"><label class="wide">새 습관<input id="habitName" maxlength="60" placeholder="예: 자격증 공부 30분" enterkeyhint="done" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();habitAdd()}"></label><button class="btn secondary wide" onclick="habitAdd()">추가하기</button></div></details>
   </div>`;
 }
@@ -2853,7 +2925,10 @@ function plannerAgenda(){
   const dates=Array.from({length:7},(_,i)=>plannerDateOffset(today,i));
   const byDate=LifeLogic.occurrencesByDate(plannerEntries(),dates);
   const ext=plannerExternalContext();
+  const seenCert=new Set();
   return dates.flatMap(date=>plannerForDate(date,byDate.get(date),ext).filter(e=>!e.done).map(e=>({...e,occursOn:date})))
+    // an exam period lasts several days: it is listed once (on its first day in this week), not once a day
+    .filter(e=>{if(e.origin!=='cert')return true;if(seenCert.has(e.title))return false;seenCert.add(e.title);return true;})
     .sort((a,b)=>a.occursOn.localeCompare(b.occursOn)||(a.time||'99:99').localeCompare(b.time||'99:99'));
 }
 /* Unfinished one-time personal entries from the last 14 days (repeating ones are skipped). */
@@ -2868,7 +2943,7 @@ function plannerOverdueHTML(){
   if(!list.length)return '';
   return `<div class="card" id="overduePanel"><h3>⏳ 밀린 일정</h3>
     <p class="meta">최근 14일 안에 끝내지 못한 일정이에요. 괜찮아요, 하나씩 정리해 봐요.</p>
-    ${list.map(e=>`<div class="planner-item"><div><strong>${esc(e.title)}</strong><p class="meta">${esc(e.date)} · ${esc(e.time||'종일')}</p></div><div><button class="btn ghost" data-id="${plannerEscapeAttr(e.id)}" data-date="${esc(e.date)}" aria-label="${esc(e.title)} 완료로 표시" onclick="plannerToggle(this.dataset.id,this.dataset.date)">✓ 완료</button><button class="btn ghost" data-date="${esc(e.date)}" aria-label="${esc(e.title)} ${esc(e.date)}로 이동" onclick="plannerGoToDate(this.dataset.date)">날짜로 이동</button></div></div>`).join('')}
+    ${list.map(e=>`<div class="planner-item"><div><strong>${esc(e.title)}</strong><p class="meta">${esc(e.date)} · ${esc(e.time||'종일')}</p></div><div><button class="btn ghost" data-id="${plannerEscapeAttr(e.id)}" aria-label="${esc(e.title)} 오늘로 옮기기" onclick="plannerMoveToToday(this.dataset.id)">오늘로</button><button class="btn ghost" data-id="${plannerEscapeAttr(e.id)}" data-date="${esc(e.date)}" aria-label="${esc(e.title)} 완료로 표시" onclick="plannerToggle(this.dataset.id,this.dataset.date)">✓ 완료</button><button class="btn ghost" data-date="${esc(e.date)}" aria-label="${esc(e.title)} ${esc(e.date)}로 이동" onclick="plannerGoToDate(this.dataset.date)">날짜로 이동</button></div></div>`).join('')}
   </div>`;
 }
 /* Next occurrence of each high-priority item that is still open. Repeating items are looked up over the next 31 days
@@ -2907,8 +2982,8 @@ function todayTasksHTML(){
   return `<div class="card" id="todayTasks"><h3>✅ 오늘 할 일</h3>
     <p class="meta">${own.length?`오늘 ${done}/${own.length}개 완료했어요.`:'오늘 등록된 일정이 없어요.'}</p>
     ${items.map(e=>e.origin==='personal'
-      ?`<label class="check"><input type="checkbox" ${e.done?'checked':''} data-id="${plannerEscapeAttr(e.id)}" onchange="plannerToggle(this.dataset.id,koreaToday())"><span><strong>${esc(e.title)}</strong> <span class="meta">${esc(e.time||'종일')}</span></span></label>`
-      :`<p class="meta">💼 ${esc(e.title)}</p>`).join('')}
+      ?`<label class="check"><input type="checkbox" ${e.done?'checked':''} data-id="${plannerEscapeAttr(e.id)}" onchange="plannerToggle(this.dataset.id,koreaToday())"><span><strong>${esc(e.title)}</strong> <span class="meta">${esc(e.time||'종일')}</span></span></label>${!e.done&&!LifeLogic.isRepeating(e)?`<button type="button" class="btn ghost today-postpone" data-id="${plannerEscapeAttr(e.id)}" aria-label="${esc(e.title)} 내일로 미루기" onclick="plannerPostpone(this.dataset.id)">내일로</button>`:''}`
+      :`<p class="meta">${e.origin==='cert'?'🏅':'💼'} ${esc(e.title)}</p>`).join('')}
   </div>`;
 }
 function plannerFocusHTML(){
@@ -2958,6 +3033,7 @@ function plannerTabKey(event,tab){
 function plannerSwitchTab(tab,slide){
   if(!PLANNER_TABS.includes(tab))return;
   plannerActiveTab=tab;
+  try{focusUpdateUI();}catch(e){}
   document.querySelectorAll('#calendarContent .planner-tabpanel').forEach(panel=>{
     panel.hidden=panel.dataset.tab!==tab;
     if(!panel.hidden&&slide&&panel.classList){
@@ -3104,14 +3180,14 @@ function renderCalendarNow(){
       </div>
       ${plannerView==='day'
         ?`<p class="planner-day-summary">${esc(plannerSelected)} · ${WEEKDAYS_LONG[weekdayOf(plannerSelected)]}의 일정</p>`
-        :`<div class="planner-grid">${WEEKDAYS_SHORT.map((d,i)=>`<div class="planner-weekday${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}
+        :`<div class="planner-grid" data-no-swipe>${WEEKDAYS_SHORT.map((d,i)=>`<div class="planner-weekday${i===0?' sun':i===6?' sat':''}">${d}</div>`).join('')}
         ${dates.map(date=>{const dayEvents=plannerForDate(date,byDate.get(date),ext),otherMonth=plannerView==='month'&&date.slice(0,7)!==plannerSelected.slice(0,7),holiday=LifeLogic.holidayName(date),weekday=weekdayOf(date),tone=weekday===0||holiday?'d-red':weekday===6?'d-blue':'';return `<button type="button" class="planner-day ${date===today?'today':''} ${date===plannerSelected?'selected':''} ${otherMonth?'other':''} ${tone}" onclick="plannerSelect('${date}',true)" aria-label="${plannerDayLabel(date,dayEvents.length,date===today,holiday)}${journalByDay.has(date)?' · 하루 기록 있음':''}${otherMonth?' (다른 달)':''}" aria-pressed="${date===plannerSelected}"><strong>${Number(date.slice(8))}</strong>${holiday?`<span class="pd-hol" aria-hidden="true">${esc(holiday.replace(' 연휴',''))}</span>`:''}${journalByDay.has(date)?`<span class="journal-mark" aria-hidden="true">${journalEmoji(journalByDay.get(date))}</span>`:''}${dayEvents.slice(0,2).map(e=>`<span class="dot${e.done?' done':''}"${e.done?' style="opacity:.5;text-decoration:line-through"':''}>${e.origin==='external'?'💼':e.origin==='cert'?'🏅':e.category==='study'?'📚':'•'} ${esc(e.title)}</span>`).join('')}${dayEvents.length>2?`<span class="dot-more" aria-hidden="true">+${dayEvents.length-2}</span>`:''}${dayEvents.length?`<span class="dot-count" aria-hidden="true">●${dayEvents.length}</span>`:''}</button>`}).join('')}
         </div>`}
 
     </div>
     <div class="card" id="plannerDayList"><h3>📍 ${esc(plannerDateText(plannerSelected))} 일정</h3>${holidayTableNote()}${LifeLogic.holidayName(plannerSelected)?`<p class="holiday-note">🎌 ${esc(LifeLogic.holidayName(plannerSelected))} (공휴일)</p>`:''}
       ${dayList.length?dayList.map(e=>`<div class="planner-item"><div><strong${e.done?' style="text-decoration:line-through;opacity:.6"':''}>${e.origin==='external'?'💼 ':e.origin==='cert'?'🏅 ':''}${esc(e.title)}</strong>${e.done?' <span class="meta">✓ 완료</span>':''}<p class="meta">${esc(e.time||'종일')} · ${e.origin==='external'?'저장한 채용공고':e.origin==='cert'?'조회한 자격증 일정':e.repeat&&e.repeat!=='none'?'반복 일정':'개인 일정'}</p></div>
-      ${e.origin==='personal'?`<div class="planner-item-actions"><button class="btn ghost" aria-label="${e.done?'되돌리기':'완료 표시'}: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerToggle(this.dataset.id,'${plannerSelected}')">${e.done?'되돌리기':'완료 표시'}</button>${LifeLogic.isRepeating(e)?'':`<button class="btn ghost" aria-label="내일로 미루기: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerPostpone(this.dataset.id)">내일</button>`}<button class="btn ghost" aria-label="수정: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerEdit(this.dataset.id,'${plannerSelected}')">수정</button><button class="btn ghost" aria-label="삭제: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerRemove(this.dataset.id,'${plannerSelected}')">삭제</button></div>`:e.origin==='cert'?certAddHTML(e):e.origin==='external'?`<div class="planner-item-actions"><button class="btn ghost" onclick="go('jobHub')">공고 보기</button></div>`:''}</div>`).join(''):'<p class="meta">이 날짜에는 등록된 일정이 없어요.</p>'}
+      ${e.origin==='personal'?`<div class="planner-item-actions"><button class="btn ghost" aria-label="${e.done?'되돌리기':'완료 표시'}: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerToggle(this.dataset.id,'${plannerSelected}')">${e.done?'되돌리기':'완료 표시'}</button>${LifeLogic.isRepeating(e)?'':`<button class="btn ghost" aria-label="내일로 미루기: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerPostpone(this.dataset.id)">내일</button>`}<button class="btn ghost" aria-label="수정: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerEdit(this.dataset.id,'${plannerSelected}')">수정</button><button class="btn ghost" aria-label="삭제: ${plannerEscapeAttr(e.title)}" data-id="${plannerEscapeAttr(e.id)}" onclick="plannerRemove(this.dataset.id,'${plannerSelected}')">삭제</button></div>`:e.origin==='cert'?certAddHTML(e):e.origin==='external'?`<div class="planner-item-actions"><button class="btn ghost" data-id="${esc(e.postingId||'')}" onclick="openPostingCard(this.dataset.id)">공고 보기</button></div>`:''}</div>`).join(''):'<p class="meta">이 날짜에는 등록된 일정이 없어요.</p>'}
     </div>
     ${journalDayCardHTML(plannerSelected)}
     <div class="card">
@@ -3408,6 +3484,7 @@ function journalChangeTime(value){
 function journalChangeDay(day,checked){
   const days=new Set(journalSettings().days);
   if(checked)days.add(day);else days.delete(day);
+  if(!days.size){toast('알림 요일을 하나 이상 골라 주세요. 알림이 필요 없으면 알림을 꺼 주세요.');if(currentScreen==='journal')renderJournal();return;}
   journalSetSettings({days:[...days].sort()});
 }
 function journalChangeMessage(value){journalSetSettings({message:String(value||'').trim().slice(0,40)});}
@@ -3890,7 +3967,7 @@ async function readSavedPosting(id){
     const response=await fetchWithTimeout('/.netlify/functions/link-preview?url='+encodeURIComponent(post.url),15000);
     const data=await response.json().catch(()=>({}));
     const p=state.jobPostings.find(x=>x.id===id);if(!p)return; // deleted meanwhile
-    if(!response.ok||!data.ok)throw new Error('unreadable');
+    if(!response.ok||!data.ok){const why=new Error('unreadable');why.reason=typeof data.message==='string'?data.message:'';throw why;}
     const siteName=data.siteName||'',today=koreaToday(),found=[];
     const title=LifeLogic.cleanTitle(data.title,siteName);
     if(title&&p.title===POSTING_NO_TITLE){p.title=title;found.push('공고명');}
@@ -3905,7 +3982,8 @@ async function readSavedPosting(id){
     persistState();renderJobHub();
     toast(found.length?'링크에서 '+found.join('·')+'을(를) 채웠어요. 내용을 확인해 주세요.':'링크에서 채울 내용을 찾지 못했어요. 공고 수정에서 직접 채워 주세요.');
   }catch(e){
-    toast('지금은 링크를 읽지 못했어요. 링크는 저장돼 있어요. 나중에 공고 수정에서 채워 주세요.');
+    // the server's own reason (blocked site, page gone...) is shown; only a lost connection says "try later"
+    toast(e&&e.reason?e.reason+' 링크는 저장돼 있어요. 공고 수정에서 직접 채워 주세요.':'지금은 링크를 읽지 못했어요. 링크는 저장돼 있어요. 인터넷이 연결되면 공고 수정에서 채우거나 다시 시도해 주세요.',6000);
   }
 }
 async function savePosting(){
@@ -3937,6 +4015,7 @@ function editPosting(id){
   document.getElementById('postingAlways').checked=Boolean(p.alwaysOpen);
   document.getElementById('postingEditor').open=true;
   document.getElementById('postingFormTitle').textContent='공고 수정';document.getElementById('postingForm').scrollIntoView({behavior:'smooth'});
+  document.getElementById('postingCompany')?.focus?.({preventScroll:true});
 }
 async function deletePosting(id){
   if(!await uiConfirm('이 공고와 지원 준비 기록을 삭제할까요?',{title:'공고 삭제',ok:'삭제',danger:true}))return;
@@ -4001,12 +4080,18 @@ function postingsForDisplay(){
   return state.jobPostings.map((p,i)=>({p,i,r:rank(p)}))
     .sort((a,b)=>a.r-b.r||(a.r===0?postingDeadlineCompare(a.p,b.p):0)||a.i-b.i).map(x=>x.p);
 }
+/* One line above the list: how many postings are in each step. A posting without a step counts as 관심. */
+function postingSummaryHTML(list){
+  if(!list.length)return '';
+  const counts=postingStages.map(stage=>[stage,list.filter(p=>(p.stage||'관심')===stage).length]).filter(([,n])=>n>0);
+  return `<p class="meta posting-summary" aria-label="지원 현황">📊 ${counts.map(([stage,n])=>esc(stage)+' '+n).join(' · ')}</p>`;
+}
 function renderJobHub(){
   jobCollections();
   document.getElementById('watchCompanies').innerHTML=state.watchCompanies.map(c=>`<div class="card"><h3>${esc(c.name)}</h3><p class="meta">관심 회사 · 공고는 아래 링크에서 직접 확인해 주세요.</p>${safeUrl(c.url)?`<a class="btn primary" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener noreferrer">등록한 공식 채용 페이지</a>`:''}${companySearchLinks(c.name)}<button class="btn secondary" data-id="${esc(c.id)}" onclick="startPostingForCompany(this.dataset.id)">이 회사 공고 저장</button><button class="btn ghost" data-id="${esc(c.id)}" onclick="removeWatchCompany(this.dataset.id)">관심 회사 해제</button></div>`).join('')||'<div class="card"><p class="meta">아직 관심 회사가 없어요. 위 \'＋ 관심 회사 등록\'에서 추가해 보세요.</p></div>';
   const today=koreaToday();
   const shown=postingsForDisplay(),active=shown.filter(p=>!postingIsEnded(p,today)),ended=shown.filter(p=>postingIsEnded(p,today));
-  document.getElementById('savedPostings').innerHTML=active.map(postingCardHTML).join('')+(ended.length?`<details ${endedPostingsOpen?'open':''} ontoggle="endedPostingsOpen=this.open"><summary>끝난 공고 ${ended.length}개 (합격·불합격·지원 취소·마감 지남)</summary><div class="stack">${ended.map(postingCardHTML).join('')}</div></details>`:'')
+  document.getElementById('savedPostings').innerHTML=postingSummaryHTML(shown)+active.map(postingCardHTML).join('')+(ended.length?`<details ${endedPostingsOpen?'open':''} ontoggle="endedPostingsOpen=this.open"><summary>끝난 공고 ${ended.length}개 (합격·불합격·지원 취소·마감 지남)</summary><div class="stack">${ended.map(postingCardHTML).join('')}</div></details>`:'')
     ||'<div class="card"><p class="meta">공고 링크를 저장하면 준비 체크리스트와 마감일을 함께 관리할 수 있어요.</p></div>';
 }
 /* 끝난 공고: 결과가 나온 공고, 또는 아직 지원하지 않았는데 마감이 지난 공고. 화면에서 나누기만 하고 데이터는 그대로 둔다. */
@@ -4195,7 +4280,7 @@ async function fetchJson(url,signal){
     if(r.status===404){const nf=new Error('서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.');nf.serverStatus=404;nf.noRetry=true;throw nf;}
     throw new Error('서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
-  if(!r.ok){const err=new Error(r.status===404&&!data.message?'서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.':(data.message||'정보를 불러오지 못했어요.'));err.serverStatus=r.status;if((r.status===404&&!data.message)||r.status===503)err.noRetry=true; /* trying again cannot help: not found, or the server is not set up */if(data.needsPick)err.needsPick=true;throw err;}
+  if(!r.ok){const err=new Error(r.status===404&&!data.message?'서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.':(data.message||'정보를 불러오지 못했어요.'));err.serverStatus=r.status;if((r.status===404&&!data.message)||r.status===503||data.notFound===true)err.noRetry=true; /* trying again cannot help: not found, or the server is not set up */if(data.needsPick)err.needsPick=true;throw err;}
   return data;
 }
 let certSearchTimer, certSearchController, certScheduleController;
@@ -4241,6 +4326,7 @@ function chooseCert(button){
   input.value=button.dataset.name;
   input.dataset.code=button.dataset.code;
   document.getElementById('certSearchMatches').innerHTML='';
+  if(input.focus)input.focus({preventScroll:true}); // the list the cursor was on is gone: keep the cursor on the search box
   loadLiveCertSchedule();
 }
 async function loadLiveCertSchedule(){

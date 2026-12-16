@@ -551,12 +551,12 @@ test('a title of exactly 120 characters is accepted',async()=>{
 
 test('invalid input is refused: nothing is saved and the user is told why',async()=>{
   const bad=[
-    ['empty title',{title:'',date:'2026-05-12'},/제목\(120자 이하\)과 날짜/],
-    ['blank title',{title:'   ',date:'2026-05-12'},/제목\(120자 이하\)과 날짜/],
-    ['121 character title',{title:'가'.repeat(121),date:'2026-05-12'},/제목\(120자 이하\)과 날짜/],
-    ['missing date',{title:'치과',date:''},/제목\(120자 이하\)과 날짜/],
-    ['date that does not exist',{title:'치과',date:'2026-02-30'},/제목\(120자 이하\)과 날짜/],
-    ['date in the wrong format',{title:'치과',date:'2026/05/12'},/제목\(120자 이하\)과 날짜/],
+    ['empty title',{title:'',date:'2026-05-12'},/일정 제목을 적어 주세요/],
+    ['blank title',{title:'   ',date:'2026-05-12'},/일정 제목을 적어 주세요/],
+    ['121 character title',{title:'가'.repeat(121),date:'2026-05-12'},/120자 이하/],
+    ['missing date',{title:'치과',date:''},/날짜를 골라 주세요/],
+    ['date that does not exist',{title:'치과',date:'2026-02-30'},/날짜를 골라 주세요/],
+    ['date in the wrong format',{title:'치과',date:'2026/05/12'},/날짜를 골라 주세요/],
     ['end date before the start date',{title:'치과',date:'2026-05-12',repeat:'daily',until:'2026-05-11'},/반복 종료일을 확인/],
     ['end date that does not exist',{title:'치과',date:'2026-05-12',repeat:'daily',until:'2026-02-30'},/반복 종료일을 확인/]
   ];
@@ -578,7 +578,7 @@ test('a refused edit leaves the existing item unchanged',async()=>{
   fillForm(a,{title:'',date:'2026-05-12'});
   await a.run('plannerSave()');
   assert.equal(a.run('state.plannerEntries[0].title'),'치과');
-  assert.match(a.toasts.at(-1),/확인해 주세요/);
+  assert.match(a.toasts.at(-1),/제목을 적어 주세요/);
 });
 
 test('ticking a repeating item done affects only that day',()=>{
@@ -747,7 +747,7 @@ test('the damaged-data notice is really shown 0.6 seconds after the app opens',(
   assert.deepEqual(a.toasts,[]);
   a.advance(1);
   assert.equal(a.toasts.length,1);
-  assert.match(a.toasts[0],/저장된 기록 일부가 올바르지 않아/);
+  assert.match(a.toasts[0],/저장된 기록 일부.*가 올바르지 않아/);
 });
 test('the unreadable-data notice is really shown after the app opens',()=>{
   const a=createApp('{not json');

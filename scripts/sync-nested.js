@@ -11,7 +11,7 @@ const root = path.join(__dirname, '..');
 const nested = path.join(root, 'LIFE_AI_v6_2_QNET_LIVE_FIXED (3)', 'life_ai_v6_2');
 
 // package.json and package-lock.json go along: Netlify installs the server functions' parts (web-push, @netlify/blobs) from the folder it deploys.
-const FILES = ['index.html', 'logic.js', 'sw.js', 'manifest.json', 'netlify.toml', 'README.txt', 'package.json', 'package-lock.json'];
+const FILES = ['index.html', '404.html', 'logic.js', 'sw.js', 'manifest.json', 'netlify.toml', 'README.txt', 'package.json', 'package-lock.json'];
 const DIRS = ['icons', 'netlify/functions'];
 
 function sharedFiles() {
@@ -61,7 +61,23 @@ function check() {
   return problems;
 }
 
+/* A short fingerprint of the app files. It is written into sw.js, so every change to the page or its logic changes sw.js too,
+   and a phone that keeps the app open learns about the new version (it checks sw.js, not index.html). */
+function buildStamp() {
+  const crypto = require('node:crypto');
+  const hash = crypto.createHash('sha256');
+  for (const f of ['index.html', 'logic.js', '404.html', 'manifest.json']) if (fs.existsSync(path.join(root, f))) hash.update(fs.readFileSync(path.join(root, f)));
+  return hash.digest('hex').slice(0, 12);
+}
+function stampServiceWorker() {
+  const file = path.join(root, 'sw.js');
+  const text = fs.readFileSync(file, 'utf8');
+  const next = text.replace(/const BUILD = '[0-9a-f]*';/, "const BUILD = '" + buildStamp() + "';");
+  if (next !== text) fs.writeFileSync(file, next);
+}
+
 function sync() {
+  stampServiceWorker();
   for (const rel of sharedFiles()) {
     const target = path.join(nested, rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -70,7 +86,7 @@ function sync() {
   for (const rel of staleFiles()) fs.rmSync(path.join(nested, rel));
 }
 
-module.exports = { check, sync, sharedFiles, nested };
+module.exports = { check, sync, sharedFiles, nested, buildStamp };
 
 if (require.main === module) {
   if (process.argv.includes('--check')) {

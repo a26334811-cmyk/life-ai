@@ -40,7 +40,8 @@ test('달력의 채용 마감 줄에는 공고 id가 담기고 공고 보기 버
   a.run("plannerSelected='2026-05-12';plannerEntries().push({id:'e1',title:'개인 일정',date:'2026-05-12',repeat:'none'});renderCalendar()");
   const html=a.el('calendarContent').innerHTML;
   assert.match(html,/삼천리 · 시설관리 마감/);
-  assert.equal(html.split("go('jobHub')").length-1,1,'공고 보기 버튼은 마감 줄에만');
+  assert.equal(html.split('openPostingCard(this.dataset.id)').length-1,1,'공고 보기 버튼은 마감 줄에만');
+  assert.match(html,/data-id="p1" onclick="openPostingCard/,'그 공고의 id를 넘겨요');
   assert.match(html,/공고 보기/);
   assert.match(html,/data-id=\"e1\" onclick=\"plannerEdit\(this\.dataset\.id/);
 });
