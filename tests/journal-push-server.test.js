@@ -153,7 +153,7 @@ test('the scheduled run sends to a phone whose time has come, once a day, and te
 
 test('a phone that is gone is forgotten; a temporary problem is tried again on the next run',async()=>{
   let mode='gone';
-  const {save,send,store}=await setup({send:async()=>{if(mode==='gone')throw Object.assign(new Error('gone'),{statusCode:410});if(mode==='busy')throw Object.assign(new Error('busy'),{statusCode:503});}});
+  const {save,send,store}=await setup({send:async()=>{if(mode==='gone')throw Object.assign(new Error('gone'),{statusCode:410});if(mode==='busy')throw Object.assign(new Error('refused'),{statusCode:403});}});
   await save(SUB('x'),SETTINGS,'');
   assert.deepEqual(await (await send()).json(),{checked:1,sent:0,removed:1,failed:0});
   assert.equal(store.map.size,0);
@@ -236,7 +236,7 @@ test('a subscription whose keys have the wrong size is refused',()=>{
 /* #1240 #1246 #1266 */
 test('a phone that keeps failing is forgotten after 5 runs; a success clears the count; the day is marked only after sending',async()=>{
   let mode='busy';
-  const {save,send,store,runtime}=await setup({send:async()=>{if(mode==='busy')throw Object.assign(new Error('busy'),{statusCode:503});}});
+  const {save,send,store,runtime}=await setup({send:async()=>{if(mode==='busy')throw Object.assign(new Error('refused'),{statusCode:403});}});
   await save(SUB('f'),SETTINGS,'');
   for(let i=1;i<=4;i++){
     const r=await (await send()).json();
@@ -247,7 +247,7 @@ test('a phone that keeps failing is forgotten after 5 runs; a success clears the
   assert.equal((await (await send()).json()).sent,1);
   const rec=JSON.parse([...store.map.values()][0]);
   assert.equal(rec.failCount,0);assert.equal(rec.lastSent,TODAY);
-  const again=await setup({send:async()=>{throw Object.assign(new Error('busy'),{statusCode:503});}});
+  const again=await setup({send:async()=>{throw Object.assign(new Error('refused'),{statusCode:403});}});
   await again.save(SUB('g'),SETTINGS,'');
   const key=[...again.store.map.keys()][0];
   again.store.map.set(key,JSON.stringify({...JSON.parse(again.store.map.get(key)),failCount:4}));
@@ -272,4 +272,55 @@ test('the push functions trust the browser sec-fetch-site header first',async()=
   const {call}=await setup();
   assert.equal((await call({},{method:'GET',headers:{'sec-fetch-site':'cross-site'}})).status,403);
   assert.notEqual((await call({},{method:'GET',headers:{'sec-fetch-site':'same-origin',origin:'https://evil.example'}})).status,403);
+});
+
+/* #1326 #1520: only a refusal of the phone's own address counts */
+test('a missing key, a push service outage or a timeout never makes the server forget a phone',async()=>{
+  for(const err of [Object.assign(new Error('VAPID keys are not set'),{statusCode:0,notReady:true}),Object.assign(new Error('down'),{statusCode:503}),Object.assign(new Error('slow'),{statusCode:429}),Object.assign(new Error('time'),{name:'TimeoutError'})]){
+    const {save,send,store}=await setup({send:async()=>{throw err;}});
+    await save(SUB('k'),SETTINGS,'');
+    for(let i=0;i<7;i++)await send();
+    assert.equal(store.map.size,1,'still remembered after 7 failed runs: '+err.message);
+    assert.equal(JSON.parse([...store.map.values()][0]).failCount||0,0);
+  }
+});
+
+/* #1348 */
+test('when the message went out but the "sent" mark cannot be saved, it is not a failed send',async()=>{
+  const {save,send,store,sent}=await setup();
+  await save(SUB('m'),SETTINGS,'');
+  const real=store.setJSON;
+  store.setJSON=async()=>{throw new Error('storage down');};
+  const r=await (await send()).json();
+  store.setJSON=real;
+  assert.equal(r.sent,1);assert.equal(r.failed,0);assert.equal(r.markFailed,1);
+  assert.equal(sent.length,1);
+  assert.equal(JSON.parse([...store.map.values()][0]).failCount||0,0,'failCount is not raised');
+});
+
+/* #1525 */
+test('a record that cannot even be read is cleaned away and the others still get their message',async()=>{
+  const {save,send,store,sent}=await setup();
+  store.map.set('bad','{not json');
+  const realGet=store.get;
+  store.get=async(key,o)=>{if(key==='bad')throw new SyntaxError('bad json');return realGet(key,o);};
+  await save(SUB('ok'),SETTINGS,'');
+  const r=await (await send()).json();
+  assert.equal(r.removed,1);assert.equal(r.sent,1);
+  assert.equal(store.map.has('bad'),false);assert.equal(sent.length,1);
+});
+
+/* #1304 #1435 */
+test('a 23:55 reminder is sent by the run right after midnight, once, on the day it belongs to',()=>{
+  const rec=(extra={})=>({remind:true,time:'23:55',days:[3],lastSent:'',doneDate:'',...extra});
+  const before=Date.parse('2026-11-25T14:50:00Z'); // 23:50 Wednesday Korea time: too early
+  const after=Date.parse('2026-11-25T15:00:00Z');  // 00:00 Thursday Korea time
+  assert.equal(core.isDue(rec(),before),false);
+  assert.equal(core.isDue(rec(),after),true,'00:00 run sends Wednesday\'s 23:55 reminder');
+  assert.equal(core.dueDate(rec(),after),'2026-11-25','the mark belongs to Wednesday');
+  assert.equal(core.isDue(rec({days:[4]}),after),false,'Thursday is chosen but Wednesday is not: Wednesday\'s reminder does not exist');
+  assert.equal(core.isDue(rec({lastSent:'2026-11-25'}),after),false,'already sent for Wednesday');
+  assert.equal(core.isDue(rec({doneDate:'2026-11-25'}),after),false,'Wednesday was written');
+  assert.equal(core.isDue(rec({time:'23:00'}),Date.parse('2026-11-25T15:30:00Z')),true,'23:00 reminder 1.5 h late, after midnight');
+  assert.equal(core.isDue(rec({time:'20:00'}),Date.parse('2026-11-25T15:30:00Z')),false,'4.5 hours late is too old');
 });

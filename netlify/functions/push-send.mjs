@@ -1,6 +1,7 @@
 /* Runs by itself every 10 minutes (Netlify schedule, production site only) and sends the daily-record reminder to
    every phone whose time has come. A phone that is gone (the push service answers 404 or 410) is forgotten, and a
-   phone that failed 5 runs in a row for other reasons is forgotten too, so a dead address cannot slow every run.
+   phone whose own address is refused (a 4xx answer) 5 runs in a row is forgotten too. A missing key, a push service
+   that is down or a timeout says nothing about the phone and never counts. An unreadable record is cleaned away.
    The "sent today" date is written only AFTER the push service accepted the message, so a failed or cut-off run
    simply tries again on the next one. Phones are handled in small groups at the same time, and the run stops
    starting new groups after about 20 seconds (a scheduled function is cut off at 30). */
@@ -22,25 +23,37 @@ export default async () => {
   const listing = await store.list();
   const keys = (listing.blobs || []).map(item => item.key);
 
+  /* Only a problem that belongs to the phone's own address counts toward forgetting it (a 4xx answer other than
+     "try later"). Missing keys, a push service that is down, a timeout or a network error say nothing about the
+     phone, so they are logged and tried again on the next run without counting. */
+  const countsAgainstPhone = (status) => status >= 400 && status < 500 && status !== 408 && status !== 429;
+
   async function handleOne(key) {
     result.checked += 1;
     let record;
-    try { record = await store.get(key, { type: 'json' }); } catch (e) { return; }
+    try { record = await store.get(key, { type: 'json' }); }
+    catch (e) { await store.delete(key).catch(() => {}); result.removed += 1; return; } // unreadable: it can never work
     if (!record || !core.cleanSubscription({ endpoint: record.endpoint, keys: record.keys })) {
       await store.delete(key); result.removed += 1; return;
     }
-    if (!core.isDue(record, now)) return;
+    const due = core.dueDate(record, now);
+    if (!due) return;
     try {
       await sendPush({ endpoint: record.endpoint, keys: record.keys }, core.buildPayload(record));
-      result.sent += 1;
-      await store.setJSON(key, { ...record, lastSent: today, failCount: 0 });
     } catch (e) {
       const status = Number(e && e.statusCode);
       console.error('[push-send] push failed', e && e.name, status || '');
+      if (status === 404 || status === 410) { await store.delete(key); result.removed += 1; return; }
+      if (!countsAgainstPhone(status)) { result.failed += 1; return; }
       const fails = (Number(record.failCount) || 0) + 1;
-      if (status === 404 || status === 410 || fails >= MAX_FAILS) { await store.delete(key); result.removed += 1; }
+      if (fails >= MAX_FAILS) { await store.delete(key); result.removed += 1; }
       else { await store.setJSON(key, { ...record, failCount: fails }); result.failed += 1; }
+      return;
     }
+    result.sent += 1;
+    // The message is gone. If only the "sent" mark cannot be saved, say so but do not treat it as a failed send.
+    try { await store.setJSON(key, { ...record, lastSent: due, failCount: 0 }); }
+    catch (e) { console.error('[push-send] could not save the sent mark', e && e.name); result.markFailed = (result.markFailed || 0) + 1; }
   }
 
   for (let i = 0; i < keys.length; i += BATCH) {

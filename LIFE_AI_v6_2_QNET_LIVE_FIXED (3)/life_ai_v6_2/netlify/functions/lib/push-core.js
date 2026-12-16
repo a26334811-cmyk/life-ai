@@ -95,13 +95,23 @@ function buildRecord(subscription, settings, doneDate, old, nowMs) {
 /* True when this phone should get today's reminder now: on, a chosen weekday, the time reached (but not more than
    CATCH_UP_HOURS ago), not sent yet today and the day is not already written. */
 function isDue(record, nowMs) {
-  if (!isPlain(record) || record.remind !== true || !isTime(record.time)) return false;
+  return dueDate(record, nowMs) !== '';
+}
+
+/* The day this reminder belongs to ('' when it is not due). Usually today; right after midnight it can be YESTERDAY,
+   so a time like 23:55 (which no 10-minute run can hit on the same day) is still sent by the 00:00 run. */
+function dueDate(record, nowMs) {
+  if (!isPlain(record) || record.remind !== true || !isTime(record.time) || !Array.isArray(record.days)) return '';
   const now = koreaNow(nowMs);
-  if (!Array.isArray(record.days) || !record.days.includes(now.weekday)) return false;
-  if (record.lastSent === now.date || record.doneDate === now.date) return false;
   const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-  const late = minutes(now.time) - minutes(record.time);
-  return late >= 0 && late <= CATCH_UP_HOURS * 60;
+  const limit = CATCH_UP_HOURS * 60;
+  const open = (date, weekday, late) => late >= 0 && late <= limit && record.days.includes(weekday) &&
+    record.lastSent !== date && record.doneDate !== date;
+  const today = minutes(now.time) - minutes(record.time);
+  if (open(now.date, now.weekday, today)) return now.date;
+  const before = koreaNow(nowMs - 86400000);
+  if (open(before.date, before.weekday, today + 1440)) return before.date;
+  return '';
 }
 
 /* What the phone shows. Never any record text. */
@@ -111,5 +121,5 @@ function buildPayload(record) {
 
 module.exports = {
   MAX_RECORDS, MAX_BODY_CHARS, CATCH_UP_HOURS, DEFAULT_TITLE, BODY_TEXT, PUSH_HOSTS,
-  validEndpoint, cleanSubscription, cleanSettings, recordId, koreaNow, buildRecord, isDue, buildPayload
+  validEndpoint, cleanSubscription, cleanSettings, recordId, koreaNow, buildRecord, isDue, dueDate, buildPayload
 };

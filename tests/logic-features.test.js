@@ -134,7 +134,11 @@ test('resetting the steps goes back to the default list', () => {
   const s = { completedTasks: [true, false, true], taskNames: ['a', 'b', 'c'] };
   L.resetGoalTasks(s, DEFAULTS);
   assert.deepEqual(s.taskNames, []);
-  assert.deepEqual(s.completedTasks, [true, false, true, false, false]);
+  assert.deepEqual(s.completedTasks, [false, false, false, false, false], 'marks of steps with other names are not carried by number');
+  // a default step the user kept (same name) and had done stays done, even if it moved
+  const t = { completedTasks: [false, true], taskNames: ['내 할 일', DEFAULTS[1]] };
+  L.resetGoalTasks(t, DEFAULTS);
+  assert.deepEqual(t.completedTasks, [false, true, false, false, false]);
 });
 
 test('own steps are kept per goal when switching goals, and cleaned when loaded', () => {

@@ -218,7 +218,7 @@
     // a record of the day: a real date; the text is cut to its limit later by cleanJournalEntries
     journal: item => isPlain(item) && validDate(item.date) && (item.mood === undefined || typeof item.mood === 'string') && (item.text === undefined || isText(item.text, 20000)),
     taskNames: item => isText(item, 100) && item.trim() !== '',
-    watchCompanies: item => isPlain(item) || typeof item === 'string',
+    watchCompanies: item => (isPlain(item) && typeof item.name === 'string') || typeof item === 'string',
     favoriteCerts: item => isPlain(item) && isText(item.name, 300) && isText(item.code, 300)
   };
 
@@ -614,9 +614,8 @@
 
   /* A closing time written right after a date: "2026.11.30(일) 18:00", "11월 30일 오후 6시", "11/30 17시 30분".
      "24:00" / "24시" means the end of that day and is kept as 23:59. Returns '' when there is none. */
-  function timeRightAfter(text) {
-    const m = String(text || '').match(/^\s*(?:\([^)]*\)|[월화수목금토일]요일)?\s*(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시(?!간)(?:\s*(\d{1,2})\s*분)?)/);
-    if (!m) return '';
+  const CLOCK = '(오전|오후)?\\s*(\\d{1,2})\\s*(?::\\s*(\\d{2})|시(?!간)(?:\\s*(\\d{1,2})\\s*분)?)';
+  function clockFrom(m) {
     let hour = Number(m[2]);
     const minute = Number(m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : 0));
     if (minute > 59) return '';
@@ -625,6 +624,15 @@
     if (hour === 24 && minute === 0) return '23:59';
     if (hour > 23) return '';
     return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+  }
+  function timeRightAfter(text) {
+    const src = String(text || '');
+    const m = src.match(new RegExp('^\\s*(?:\\([^)]*\\)|[월화수목금토일]요일)?\\s*' + CLOCK));
+    if (!m) return '';
+    // "09:00~18:00": a time range closes at its END, not at the opening time
+    const range = src.slice(m[0].length).match(new RegExp('^\\s*[~∼～–—-]\\s*' + CLOCK));
+    if (range) { const end = clockFrom(range); if (end) return end; }
+    return clockFrom(m);
   }
 
   /* Finds the most likely application deadline in pasted posting text.
@@ -725,9 +733,17 @@
       if (!best || score > best.score || (score === best.score && (dist < best.dist || (dist === best.dist && c.iso > best.iso)))) best = { ...c, score, dist };
     }
     if (!best || best.score < 2) return null;
+    // The same day is often written twice ("접수기간 12.01 ~ 12.31 / 마감일시 12.31 18:00"): the time may follow the other copy.
+    let time = timeRightAfter(src.slice(best.index + best.length, best.index + best.length + 16));
+    if (!time) {
+      const sameDay = found.filter(c => c.iso === best.iso && c !== best)
+        .map(c => ({ dist: closingDistance(c), index: c.index, time: timeRightAfter(src.slice(c.index + c.length, c.index + c.length + 16)) }))
+        .filter(c => c.time).sort((a, b) => a.dist - b.dist || a.index - b.index);
+      if (sameDay.length) time = sameDay[0].time;
+    }
     return {
       date: best.iso,
-      time: timeRightAfter(src.slice(best.index + best.length, best.index + best.length + 16)),
+      time,
       past: best.iso < today,
       confident: best.score >= 4,
       snippet: src.slice(Math.max(0, best.index - 12), best.index + best.length + 8).replace(/\s+/g, ' ').trim()
@@ -885,7 +901,7 @@
         const end = it.endDate || it.startDate;
         if (!validDate(it.startDate) || !validDate(end) || end < today) continue;
         const parts = [it.round, it.label].filter(Boolean).join(' · ');
-        found.push({ name: sets.length > 1 && it.qualificationName ? it.qualificationName + ' · ' + parts : parts, date: it.startDate, end, goalTitle, started: it.startDate < today && end > it.startDate });
+        found.push({ name: sets.length > 1 && it.qualificationName ? it.qualificationName + ' · ' + parts : parts, date: it.startDate, end, goalTitle, started: it.startDate <= today && end > it.startDate });
       }
     }
     found.sort((a, b) => a.end.localeCompare(b.end) || a.date.localeCompare(b.date));
@@ -1016,7 +1032,17 @@
     fitTaskFlags(state, state.taskNames.length);
     return { ok: true };
   }
+  /* Back to the default steps. The done marks of the user's own list are NOT carried over by number (steps may have been
+     deleted or moved): a default step stays done only when the user's list had a step of the same name that was done. */
   function resetGoalTasks(state, defaults) {
+    const custom = Array.isArray(state.taskNames) ? state.taskNames : [];
+    const old = Array.isArray(state.completedTasks) ? state.completedTasks : [];
+    if (custom.length) {
+      state.completedTasks = defaults.map(name => {
+        const at = custom.indexOf(name);
+        return at >= 0 && old[at] === true;
+      });
+    }
     state.taskNames = [];
     fitTaskFlags(state, defaults.length);
   }

@@ -28,3 +28,10 @@ test('both server functions use the shared XML helper',()=>{
     assert.doesNotMatch(src,/function xmlText|function decodeXml/,f+' has no private copy');
   }
 });
+
+/* #1334 #1509 */
+test('decodeXml decodes once: &amp;lt; stays the text &lt;, and numeric and apostrophe forms work',()=>{
+  assert.equal(decodeXml('&amp;lt;b&amp;gt;'),'&lt;b&gt;');
+  assert.equal(decodeXml('it&apos;s &#x27;ok&#x27; &#65;'),"it's 'ok' A");
+  assert.equal(decodeXml('&#0; &#99999999; &unknown;'),'&#0; &#99999999; &unknown;','impossible references are left alone');
+});

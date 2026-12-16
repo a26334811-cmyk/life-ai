@@ -64,7 +64,7 @@ test('오늘 탭에 아직 안 한 습관만 체크박스로 보이고, 체크�
   assert.match(html,/오늘 남은 습관 1개/);
   assert.match(html,/공부 30분/);
   assert.doesNotMatch(html,/스트레칭/);
-  assert.match(html,/data-id=\"h1\" onchange=\"habitToggle\(this\.dataset\.id,'2026-05-10'\)/);
+  assert.match(html,/data-id=\"h1\" onchange=\"habitToggle\(this\.dataset\.id,koreaToday\(\)\)/);
   assert.match(a.run('plannerFocusHTML()+todayHabitsHTML()'),/habitToggle/);
   a.run("habitToggle('h1',koreaToday())");
   assert.ok(a.saved().habits[0].checks.includes(a.run('koreaToday()')));

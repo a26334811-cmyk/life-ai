@@ -77,14 +77,16 @@ self.addEventListener('fetch', event => {
   const saved = () => caches.match(request, { ignoreSearch: true }).then(hit =>
     hit || (request.mode === 'navigate' ? caches.match('index.html') : null));
   let timer;
+  const inSlowMode = Date.now() < slowUntil;
   const first = Promise.race([
     network.then(response => ({ response }), () => ({ failed: true })),
-    new Promise(resolve => { timer = setTimeout(() => resolve({ slow: true }), Date.now() < slowUntil ? 0 : NETWORK_TIMEOUT_MS); })
+    new Promise(resolve => { timer = setTimeout(() => resolve({ slow: true, quick: inSlowMode }), inSlowMode ? 0 : NETWORK_TIMEOUT_MS); })
   ]);
   event.waitUntil(network.catch(() => {}));
   event.respondWith(first.then(result => {
     clearTimeout(timer);
-    if (result.slow) slowUntil = Date.now() + SLOW_MODE_MS;
+    // the slow mode starts only when the network really took 3 seconds; a quick answer from the saved copy must not renew it forever
+    if (result.slow && !result.quick) slowUntil = Date.now() + SLOW_MODE_MS;
     if (result.response) {
       const answer = result.response;
       if (answer.ok) return answer;

@@ -248,6 +248,7 @@
 .search-result{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line,#e8edf5);padding:10px 0;font:inherit;color:inherit;cursor:pointer}
 .search-date{flex:none;min-width:84px;font-weight:700;color:#1763db}
 .task-edit-row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.task-edit-row .btn{width:auto;flex:none;min-height:44px}
 .task-edit-row input{flex:1;min-width:0;padding:10px;border:1px solid var(--line,#dfe6f0);border-radius:12px;font:inherit}
 #calendarContent{touch-action:pan-y pinch-zoom}
 @keyframes planner-slide-next{from{opacity:.2;transform:translateX(28px)}to{opacity:1;transform:none}}
@@ -900,10 +901,13 @@ function onStateStorageEvent(event){
   lifeAIReloadWhenIdle(0);
 }
 /* Reloading throws away text that is being typed, so wait while a text box is in use (up to about a minute). */
+const TYPING_BOX_IDS=['postingUrl','postingCompany','postingTitle','postingRegion','postingNotes','postingPaste','postingDeadline','quickPostingUrl','plannerTitle','plannerQuickTitle','journalText','habitName','watchCompany','watchUrl','newTaskName','focusManualMinutes'];
 function lifeAITypingNow(){
   try{
     const el=document.activeElement;
-    return Boolean(el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type||'')))&&String(el.value||'').length>0);
+    if(el&&(el.tagName==='TEXTAREA'||(el.tagName==='INPUT'&&!/^(checkbox|radio|button|submit|range|color|file)$/i.test(el.type||'')))&&String(el.value||'').length>0)return true;
+    // the cursor may be on a button or date box while other boxes of the same form hold what was typed
+    return TYPING_BOX_IDS.some(id=>{const box=document.getElementById(id);return Boolean(box&&box!==el&&typeof box.value==='string'&&box.value.trim().length>0&&!box.disabled&&box.type!=='hidden'&&!(box.type==='number'&&id==='focusManualMinutes'));});
   }catch(e){return false;}
 }
 function lifeAIReloadWhenIdle(waited){
@@ -1207,12 +1211,19 @@ async function undoRestore(key){
   const current=localStorage.getItem(STORAGE_KEY);
   const safe=keep.state;
   delete safe.focusRun;
+  const newerKeep=localStorage.getItem(BEFORE_RESTORE_KEY),olderKeep=localStorage.getItem(BEFORE_RESTORE_OLDER_KEY);
   try{
-    // the records now on the phone take the place of the copy being used, so this can be undone again
-    if(current!==null)keepBeforeRestore(current);
+    // the records now on the phone take the place of the copy being used, so this can be undone again;
+    // when they cannot be kept, stop here instead of overwriting them
+    if(current!==null&&!keepBeforeRestore(current))throw new Error('keep failed');
     localStorage.setItem(STORAGE_KEY,JSON.stringify(safe));
   }catch(e){
-    try{if(current!==null)localStorage.setItem(STORAGE_KEY,current);}catch(rollbackError){}
+    try{
+      if(current!==null)localStorage.setItem(STORAGE_KEY,current);
+      // put the kept copies back as they were, so a failed undo does not push one of them out
+      if(newerKeep!==null)localStorage.setItem(BEFORE_RESTORE_KEY,newerKeep);
+      if(olderKeep!==null)localStorage.setItem(BEFORE_RESTORE_OLDER_KEY,olderKeep);
+    }catch(rollbackError){}
     toast('되돌리지 못했어요. 기존 기록은 그대로 두었어요. 저장 공간을 확인해 주세요.',6000);
     return;
   }
@@ -1241,6 +1252,8 @@ async function importLifeAIBackup(input){
     const snapshot=localStorage.getItem(STORAGE_KEY);
     // Keep the data being replaced under a second name so a wrong restore can still be undone.
     const keptBefore=snapshot!==null&&keepBeforeRestore(snapshot);
+    // Records exist but could not be kept: do not overwrite them without the user knowing.
+    if(snapshot!==null&&!keptBefore&&!await uiConfirm('저장 공간이 부족해 지금 기록을 따로 보관하지 못했어요. 그래도 복원하면 지금 기록은 사라져요.\n먼저 백업해 두는 것을 권해요. 그래도 복원할까요?',{title:'지금 기록을 보관하지 못했어요',ok:'그래도 복원',danger:true}))return;
     try{
       localStorage.setItem(STORAGE_KEY,JSON.stringify(safe));
     }catch(error){
@@ -1248,16 +1261,18 @@ async function importLifeAIBackup(input){
       throw backupError('복원 데이터를 저장하지 못했어요. 기존 기록을 유지하고 저장 공간을 확인해 주세요.');
     }
     lifeAIRestoring=true;
-    await uiAlert('복원이 완료됐어요. '+(keptBefore?'복원 전 기록은 이 기기에 따로 보관했어요. 잘못 복원했다면 "내 정보" 화면의 "복원 전 기록으로 되돌리기"에서 되돌릴 수 있어요. 보관본은 최근 2번 복원한 것까지 남아요.':'복원 전 기록은 저장 공간이 부족해 따로 보관하지 못했어요.'),{title:'복원 완료'});
+    await uiAlert('복원이 완료됐어요. '+(keptBefore?'복원 전 기록은 이 기기에 따로 보관했어요. 잘못 복원했다면 "내 정보" 화면의 "복원 전 기록으로 되돌리기"에서 되돌릴 수 있어요. 보관본은 최근 2번 복원한 것까지 남아요.':snapshot===null?'':'복원 전 기록은 저장 공간이 부족해 따로 보관하지 못했어요.'),{title:'복원 완료'});
     location.reload();
   }catch(e){toast(e&&e.friendly?e.message:'백업 파일을 읽지 못했어요. 다시 시도해 주세요.');}
 }
 
 async function resetPrototype(){
   if(!await uiConfirm('입력한 목표와 진행 상태를 모두 지우고 처음부터 시작할까요?\n복원 전 보관본과 손상 원본도 함께 지워져요.\n꺼진 앱 알림을 켜 두었다면 그것도 꺼져요.\n지우기 전에 백업해 두면 나중에 복원할 수 있어요.',{title:'처음부터 다시 시작',ok:'모두 지우기',danger:true}))return;
+  // From here no other save may write the records back (a draft or a finished timer during the wait below would bring them back).
+  lifeAIRestoring=true;
   // the reminder kept on the server (phone address, time, days) is removed first, otherwise it keeps sending after everything is erased
   await journalPushForget();
-  try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) { lifeAIRestoring=false; toast('기록을 지우지 못했어요. 다시 시도해 주세요.'); return; }
   try { localStorage.removeItem(BEFORE_RESTORE_KEY); localStorage.removeItem(BEFORE_RESTORE_OLDER_KEY); } catch(e) {}
   try { for(const x of damagedArchives()) localStorage.removeItem(x.key); } catch(e) {}
   location.reload();
@@ -1437,7 +1452,7 @@ function uiAsk(config){
     box.appendChild(actions);wrap.appendChild(box);
     function onKey(event){
       if(event.key==='Escape'){event.preventDefault();finish(config.cancelValue);}
-      else if(event.key==='Enter'&&input&&document.activeElement===input){event.preventDefault();finish(input.value);}
+      else if(event.key==='Enter'&&!event.isComposing&&input&&document.activeElement===input){event.preventDefault();finish(input.value);}
       else if(event.key==='Tab'){
         const items=[...(input?[input]:[]),...buttons];
         const index=items.indexOf(document.activeElement);
@@ -1614,7 +1629,7 @@ function renderHome(){
 function homeNextDeadlinesHTML(jobs){
   const today=koreaToday();
   return jobs.filter(p=>p&&typeof p==='object'&&['관심','준비 중'].includes(p.stage||'관심')&&LifeLogic.validDate(p.deadline)&&p.deadline>=today)
-    .sort((a,b)=>a.deadline.localeCompare(b.deadline)).slice(0,2)
+    .sort(postingDeadlineCompare).slice(0,2)
     .map(p=>`<span class="meta">⏰ ${esc(p.company)} · ${esc(p.title)} · ${esc(daysUntil(p.deadline))}</span>`).join('');
 }
 function filterOpportunities(filter){
@@ -1646,9 +1661,9 @@ function upcomingBannerHTML(){
 function homeTodayHTML(){
   const today=koreaToday();
   const entries=plannerForDate(today).filter(e=>e.origin==='personal');
-  const habits=habitEntries();
+  const habits=habitEntries().filter(h=>habitCheckedOn(h,today)||!LifeLogic.isHabitRestDay(h,today)); // habits resting today are left out
   const total=entries.length+habits.length;
-  const done=entries.filter(e=>e.done).length+habits.filter(h=>Array.isArray(h.checks)&&h.checks.includes(today)).length;
+  const done=entries.filter(e=>e.done).length+habits.filter(h=>habitCheckedOn(h,today)).length;
   const focusLine=`<p class="meta" id="homeFocusToday">⏱ 오늘 집중 ${LifeLogic.focusMinutes(focusHistory(),x=>x.date===today)}분</p>`;
   if(!total)return `<div class="card home-today"><h3>✅ 오늘 할 일</h3><p class="meta">오늘 등록한 일정과 습관이 아직 없어요.</p>${focusLine}<button class="btn secondary" onclick="plannerOpenForm();go('calendar')">＋ 일정 추가</button></div>`;
   const entryRows=entries.map(e=>`<label class="check"><input type="checkbox" ${e.done?'checked':''} data-id="${esc(e.id)}" onchange="homeToggleEntry(this.dataset.id)"><span><strong class="${e.done?'done-text':''}">${esc(e.title)}</strong>${e.time?` <span class="meta">${esc(e.time)}</span>`:''}</span></label>`).join('');
@@ -1808,7 +1823,7 @@ async function taskRemove(index){
   persistState();renderTasks();
 }
 async function taskReset(){
-  if(!await uiConfirm('내가 만든 할 일을 지우고 기본 할 일로 되돌릴까요?\n기본 단계의 완료 표시는 그대로 남아요.',{title:'기본 할 일로 되돌리기',ok:'되돌리기',danger:true}))return;
+  if(!await uiConfirm('내가 만든 할 일을 지우고 기본 할 일로 되돌릴까요?\n같은 이름의 기본 단계는 완료 표시가 남고, 이름이 없어진 단계는 미완료로 돌아가요.',{title:'기본 할 일로 되돌리기',ok:'되돌리기',danger:true}))return;
   LifeLogic.resetGoalTasks(state,taskPlanDefaults());
   persistState();renderTasks();
 }
@@ -1836,8 +1851,10 @@ let renderedDay=koreaToday();
 function refreshIfNewDay(){
   const today=koreaToday();
   if(today===renderedDay)return;
+  const previousDay=renderedDay;
   renderedDay=today;
   const id=document.querySelector('.screen.active')?.id;
+  if(id==='journal')journalDayChanged(previousDay);
   const draw={home:renderHome,calendar:renderCalendar,my:renderMy,jobHub:renderJobHub}[id];
   if(draw)draw();
 }
@@ -1958,24 +1975,25 @@ async function plannerSave(){
   const get=id=>document.getElementById(id)?.value.trim()||'';
   const title=get('plannerTitle'),date=get('plannerDate'),time=get('plannerTime'),category=get('plannerCategory'),repeat=get('plannerRepeat'),until=get('plannerUntil'),priority=get('plannerPriority');
   if(!title||title.length>120||!LifeLogic.validDate(date)){toast('제목(120자 이하)과 날짜를 확인해 주세요.');return;}
-  if(until&&(!LifeLogic.validDate(until)||until<date)){toast('반복 종료일을 확인해 주세요.');return;}
   const editingId=plannerEditing,occurrence=plannerEditingDate;
   const before=plannerEntries().find(e=>e.id===editingId);
   // 반복 일정은 plannerEdit에서 고른 범위('one'=이번 일정만, 'all'=모든 반복 일정)를 따른다.
   const scope=before&&LifeLogic.isRepeating(before)&&plannerEditScope==='one'?'one':'all';
+  // "this one only" makes a one-time entry, so the series' end date does not apply to it.
+  if(scope==='all'&&until&&(!LifeLogic.validDate(until)||until<date)){toast('반복 종료일을 확인해 주세요.');return;}
   const entries=plannerEntries();
   const snapshot=JSON.stringify(entries);
   const old=entries.find(e=>e.id===editingId);
   let repeatIgnored=false;
   let resetNote='';
   if(old&&scope==='one'){
-    repeatIgnored=repeat!=='none'||Boolean(until);
+    // Only warn when the user really asked for a repeat here (the form starts with the series' own repeat and end date).
+    repeatIgnored=(repeat!=='none'&&repeat!==(old.repeat||'none'))||Boolean(until&&until!==(old.until||''));
     LifeLogic.skipOccurrence(old,occurrence);
     entries.push({id:newId(),title,date,time,category,repeat:'none',until:'',priority,done:LifeLogic.isDone(old,occurrence)});
   }else{
-    // The form shows the day the user tapped; if they left it unchanged, the series keeps its own start date.
-    const startDate=old&&LifeLogic.isRepeating(old)&&date===occurrence&&repeat!=='none'?old.date:date;
-    const item={...(old||{}),id:old?.id||newId(),title,date:startDate,time,category,repeat,until,priority};
+    // The date box of "all repeats" starts with the series' own start date, so what is written there is the start date.
+    const item={...(old||{}),id:old?.id||newId(),title,date,time,category,repeat,until,priority};
     if(LifeLogic.isRepeating(item)){
       item.done=false;if(!Array.isArray(item.doneDates))item.doneDates=[];
       // a finished one-time entry that becomes repeating keeps its day ticked
@@ -2273,7 +2291,7 @@ async function focusReset(){
       if(choice==='record'){
         // 안내창이 떠 있는 동안 시간이 더 지났거나 타이머가 끝났을 수 있어서 다시 계산한다.
         const minutes=focusElapsedMinutes();
-        if(minutes>=1)focusRecordCompletion({minutes,category:focusSettings().category||'study',completedAt:new Date().toISOString(),date:LifeLogic.koreaDate(Date.now())});
+        if(minutes>=1)focusRecordCompletion({minutes,category:LifeLogic.focusCategoryName(focusSettings().category),completedAt:new Date().toISOString(),date:LifeLogic.koreaDate(Date.now())});
       }
     }else if(!await uiConfirm('진행 중인 집중 시간을 초기화할까요? 완료되지 않은 시간은 기록되지 않아요.',{title:'타이머 초기화',ok:'초기화'}))return;
   }
@@ -2535,24 +2553,29 @@ function focusHistoryRefresh(){renderCalendar();}
 function focusHistoryAdd(){
   const date=document.getElementById('focusManualDate')?.value||'';
   const minutes=Number(document.getElementById('focusManualMinutes')?.value);
-  const category=document.getElementById('focusManualCategory')?.value||'study';
+  const category=LifeLogic.focusCategoryName(document.getElementById('focusManualCategory')?.value);
   if(!LifeLogic.validDate(date)||date>koreaToday()){toast('날짜를 확인해 주세요. 오늘까지만 기록할 수 있어요.');return;}
   if(!Number.isInteger(minutes)||minutes<1||minutes>600){toast('집중한 시간을 1~600분 사이 숫자로 입력해 주세요.');return;}
-  if(!['study','job','personal'].includes(category)){toast('종류를 선택해 주세요.');return;}
   const history=focusHistory();
+  const snapshot=JSON.stringify(history);
   const at=history.findIndex(x=>x.date<=date);
   if(at<0&&history.length>=LifeLogic.FOCUS_HISTORY_LIMIT){toast('집중 기록이 꽉 차서, 가장 오래된 기록보다 이전 날짜는 넣을 수 없어요. 백업 후 오래된 기록을 정리해 주세요.',6000);return;}
   history.splice(at<0?history.length:at,0,{date,minutes,category,completedAt:'manual-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)});
   const limit=LifeLogic.FOCUS_HISTORY_LIMIT;
-  if(history.length>limit){history.length=limit;toast('집중 기록이 '+limit+'개를 넘어 가장 오래된 기록을 정리했어요. 백업을 권해요.');}
-  else toast('집중 기록을 추가했어요.');
-  persistState();focusHistoryOpen=true;focusHistoryRefresh();
+  const trimmed=history.length>limit;
+  if(trimmed)history.length=limit;
+  focusHistoryOpen=true;
+  // Say "added" only after the save really worked; a failed save puts the old list back.
+  if(!commitOrUndo('focusHistory',snapshot,focusHistoryRefresh))return;
+  toast(trimmed?'집중 기록이 '+limit+'개를 넘어 가장 오래된 기록을 정리했어요. 백업을 권해요.':'집중 기록을 추가했어요.');
 }
 async function focusHistoryRemove(id){
   if(!focusHistory().some(x=>x.completedAt===id))return;
   if(!await uiConfirm('이 집중 기록을 지울까요? 통계에서도 빠져요.',{title:'집중 기록 삭제',ok:'삭제',danger:true}))return;
+  const snapshot=JSON.stringify(focusHistory());
   state.focusHistory=focusHistory().filter(x=>x.completedAt!==id);
-  persistState();focusHistoryOpen=true;focusHistoryRefresh();
+  focusHistoryOpen=true;
+  commitOrUndo('focusHistory',snapshot,focusHistoryRefresh);
 }
 function focusHistoryHTML(){
   const history=focusHistory();
@@ -2637,6 +2660,9 @@ function habitSetCheck(id,date){
   else habit.checks.push(date);
   return true;
 }
+function habitCheckedOn(h,date){return Boolean(h&&Array.isArray(h.checks)&&h.checks.includes(date));}
+/* "Yesterday" is worked out when the button is tapped, not when the screen was drawn (the app may stay open past midnight). */
+function habitToggleYesterday(id){habitToggle(id,plannerDateOffset(koreaToday(),-1));}
 function habitToggle(id,date){
   date=date||koreaToday(); // read when tapped, not when the screen was drawn
   const snapshot=JSON.stringify(habitEntries());
@@ -2647,11 +2673,15 @@ function habitToggle(id,date){
 function habitRefreshPanels(){
   const root=document.getElementById('calendarContent');
   const find=tab=>typeof root?.querySelector==='function'?root.querySelector('.planner-tabpanel[data-tab="'+tab+'"]'):null;
-  const habitPanel=find('habits'),statsPanel=find('stats');
+  const habitPanel=find('habits'),statsPanel=find('stats'),todayPanel=find('today');
   if(!habitPanel||!statsPanel){renderCalendar();return;}
+  // the "today's habits" card on the Today tab shows the same ticks, so it is redrawn too
+  const todayCard=todayPanel&&typeof todayPanel.querySelector==='function'?todayPanel.querySelector('#todayHabits'):null;
+  if(todayPanel&&!todayCard&&habitEntries().length){renderCalendar();return;}
   keepFocus(root,()=>plannerKeepTyping(()=>{ // the keyboard focus and the typing stay as they were after the cards are redrawn
     habitPanel.innerHTML=habitPanelHTML();
     statsPanel.innerHTML=progressInsightsHTML()+focusHistoryHTML();
+    if(todayCard)todayCard.outerHTML=todayHabitsHTML();
   }));
 }
 async function habitRename(id){
@@ -2687,10 +2717,11 @@ function habitRestToggle(id){
 }
 function habitPanelHTML(){
   const today=koreaToday(),yesterday=plannerDateOffset(today,-1),habits=habitEntries();
-  const completed=habits.filter(h=>Array.isArray(h.checks)&&h.checks.includes(today)).length;
+  const counted=habits.filter(h=>habitCheckedOn(h,today)||!LifeLogic.isHabitRestDay(h,today)); // habits resting today are not counted
+  const completed=counted.filter(h=>habitCheckedOn(h,today)).length;
   return `<div class="card"><h3>🌱 오늘의 습관</h3>
-    <p class="meta">오늘 ${completed}/${habits.length}개 실천했어요. 내 속도대로 이어가요.</p>
-    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" onclick="habitToggle(this.dataset.id,'${yesterday}')">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p></div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
+    <p class="meta">오늘 ${completed}/${counted.length}개 실천했어요. 내 속도대로 이어가요.</p>
+    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" onclick="habitToggleYesterday(this.dataset.id)">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p></div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
     <details class="habit-add" ${habitAddOpen?'open':''} ontoggle="habitAddOpen=this.open"><summary>＋ 습관 추가</summary><div class="planner-form"><label class="wide">새 습관<input id="habitName" maxlength="60" placeholder="예: 자격증 공부 30분" enterkeyhint="done" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();habitAdd()}"></label><button class="btn secondary wide" onclick="habitAdd()">추가하기</button></div></details>
   </div>`;
 }
@@ -2753,7 +2784,7 @@ function todayTasksHTML(){
   return `<div class="card" id="todayTasks"><h3>✅ 오늘 할 일</h3>
     <p class="meta">${own.length?`오늘 ${done}/${own.length}개 완료했어요.`:'오늘 등록된 일정이 없어요.'}</p>
     ${items.map(e=>e.origin==='personal'
-      ?`<label class="check"><input type="checkbox" ${e.done?'checked':''} onchange="plannerToggle('${plannerEscapeAttr(e.id)}','${today}')"><span><strong>${esc(e.title)}</strong> <span class="meta">${esc(e.time||'종일')}</span></span></label>`
+      ?`<label class="check"><input type="checkbox" ${e.done?'checked':''} onchange="plannerToggle('${plannerEscapeAttr(e.id)}',koreaToday())"><span><strong>${esc(e.title)}</strong> <span class="meta">${esc(e.time||'종일')}</span></span></label>`
       :`<p class="meta">💼 ${esc(e.title)}</p>`).join('')}
   </div>`;
 }
@@ -2772,10 +2803,11 @@ function plannerFocusHTML(){
 function todayHabitsHTML(){
   const today=koreaToday(),habits=habitEntries();
   if(!habits.length)return '';
-  const left=habits.filter(h=>!(Array.isArray(h.checks)&&h.checks.includes(today)));
+  // a habit set to rest today is neither "left" nor counted
+  const left=habits.filter(h=>!habitCheckedOn(h,today)&&!LifeLogic.isHabitRestDay(h,today));
   if(!left.length)return `<div class="card" id="todayHabits"><h3>🌱 오늘의 습관</h3><p class="meta">오늘 습관을 모두 해냈어요. 정말 잘했어요! 🎉</p></div>`;
   return `<div class="card" id="todayHabits"><h3>🌱 오늘 남은 습관 ${left.length}개</h3>
-    ${left.slice(0,5).map(h=>`<label class="check"><input type="checkbox" data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,'${today}')"><span><strong>${esc(h.name)}</strong></span></label>`).join('')}
+    ${left.slice(0,5).map(h=>`<label class="check"><input type="checkbox" data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label>`).join('')}
     ${left.length>5?`<p class="meta">나머지 ${left.length-5}개는 습관 탭에서 볼 수 있어요.</p>`:''}
   </div>`;
 }
@@ -3013,6 +3045,13 @@ function journalOpen(date){
   const today=koreaToday();
   journalDate=date&&LifeLogic.validDate(date)&&date<=today?date:'';
   go('journal');
+}
+/* The day changed while the journal screen was open. An empty page moves to the new today; a page with text keeps its day
+   (the text is saved on the day it was written for) and says so. */
+function journalDayChanged(previousDay){
+  if(journalDate!==previousDay)return;
+  if(!journalReadText().trim()&&!journalMoodChoice){journalDate='';renderJournal();return;}
+  try{toast('날짜가 바뀌었어요. 지금 쓰는 글은 '+journalDayName(previousDay)+' 기록으로 저장돼요.',6000);}catch(e){}
 }
 function journalPickDate(){
   const today=koreaToday();
@@ -3270,10 +3309,21 @@ async function journalPushSend(body){
   return res&&res.ok;
 }
 /* Tells the server this phone's current reminder settings. Returns true when the server has them. */
+/* The service worker may never become ready (registration blocked), so waiting for it has a time limit. */
+function journalServiceWorkerReady(ms){
+  return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('service worker not ready')),ms||5000))]);
+}
+/* True after a save to the server failed (offline, server down): tried again when the phone is online / the app is shown again. */
+let journalPushPending=false;
 async function journalPushSync(){
   if(!journalSettings().push||!journalPushSupported())return false;
+  const ok=await journalPushSyncOnce();
+  journalPushPending=!ok&&journalSettings().push; // switched off meanwhile = nothing to resend
+  return ok;
+}
+async function journalPushSyncOnce(){
   try{
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await journalServiceWorkerReady();
     const subscription=await registration.pushManager.getSubscription();
     if(!subscription){ // the phone dropped it (the user blocked notifications or cleared the site data)
       state.journalSettings={...journalSettings(),push:false};persistState();
@@ -3305,7 +3355,7 @@ async function journalPushEnable(){
     const keyResponse=await fetch(JOURNAL_PUSH_URL);
     if(!keyResponse.ok){toast(keyResponse.status===503?'알림 서버가 아직 준비되지 않았어요.':'알림 서버에 연결하지 못했어요.',6000);return;}
     const {publicKey}=await keyResponse.json();
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await journalServiceWorkerReady();
     let subscription=await registration.pushManager.getSubscription();
     if(!subscription){subscription=created=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:journalKeyBytes(publicKey)});}
     const s=journalSettings();
@@ -3327,7 +3377,7 @@ async function journalPushEnable(){
 async function journalPushDisable(){
   journalSetSettings({push:false});
   try{
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await journalServiceWorkerReady();
     const subscription=await registration.pushManager.getSubscription();
     if(subscription){
       const endpoint=subscription.endpoint;
@@ -3343,7 +3393,7 @@ async function journalPushDisable(){
 async function journalPushForget(){
   if(!journalPushSupported())return;
   const work=(async()=>{
-    const registration=await navigator.serviceWorker.ready;
+    const registration=await journalServiceWorkerReady();
     const subscription=await registration.pushManager.getSubscription();
     if(subscription){
       const endpoint=subscription.endpoint;
@@ -3354,7 +3404,8 @@ async function journalPushForget(){
   await Promise.race([work,new Promise(resolve=>setTimeout(resolve,4000))]);
 }
 function journalPushToggle(checked){return checked?journalPushEnable():journalPushDisable();}
-function journalRestartOnVisible(){if(typeof document.hidden!=='undefined'&&!document.hidden){journalReminderCheck();journalScheduleReminder();}}
+function journalRestartOnVisible(){if(typeof document.hidden!=='undefined'&&!document.hidden){journalReminderCheck();journalScheduleReminder();if(journalPushPending)journalPushSyncSoon();}}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('online',()=>{if(journalPushPending)journalPushSyncSoon();});
 if(typeof document.addEventListener==='function')document.addEventListener('visibilitychange',journalRestartOnVisible);
 
 const GOAL_TYPE_NAMES={job:'취업',cert:'자격증',policy:'지원사업',custom:'직접 입력'};
@@ -3409,13 +3460,15 @@ function addWatchCompany(){
   const raw=document.getElementById('watchUrl').value.trim(),url=raw?safeUrl(raw):'';
   if(!name){toast('회사명을 입력해 주세요.');return;}
   if(raw&&!url){toast('http 또는 https 주소를 입력해 주세요.');return;}
-  const existing=state.watchCompanies.find(x=>x.name.replace(/\s/g,'')===name.replace(/\s/g,''));
+  const existing=state.watchCompanies.find(x=>String(x&&x.name||'').replace(/\s/g,'')===name.replace(/\s/g,''));
   if(existing){if(url)existing.url=url;}else state.watchCompanies.push({id:newId(),name,url});
   const saved=persistState();renderJobHub();if(saved)toast('관심 회사를 저장했어요.');
 }
 async function removeWatchCompany(id){
   if(!await uiConfirm('관심 회사에서 뺄까요?',{title:'관심 회사 해제',ok:'빼기',danger:true}))return;
-  state.watchCompanies=state.watchCompanies.filter(x=>x.id!==id);persistState();renderJobHub();
+  const snapshot=JSON.stringify(state.watchCompanies);
+  state.watchCompanies=state.watchCompanies.filter(x=>x.id!==id);
+  commitOrUndo('watchCompanies',snapshot,renderJobHub);
 }
 /* "이 회사 공고 저장": opens the posting form with the company name filled in and moves focus to the link field. */
 function startPostingForCompany(id){
@@ -3449,7 +3502,7 @@ function postingDeadlineMarkHTML(p){
 const POSTING_STEP_NAMES=['서류 발표','인적성·필기시험','1차 면접','2차 면접','최종 발표'];
 function postingEventsHTML(p){
   const rows=LifeLogic.cleanPostingEvents(p.events).sort((a,b)=>(a.date+(a.time||'99:99')).localeCompare(b.date+(b.time||'99:99')))
-    .map(e=>`<div class="posting-step"><span><strong>${esc(e.label)}</strong> · ${esc(fmtDate(e.date))}${e.time?' '+esc(e.time):''} <span class="meta">${esc(daysUntil(e.date))}</span></span><button type="button" class="btn ghost" aria-label="${esc(e.label)} 일정 지우기" data-id="${esc(p.id)}" data-step="${esc(e.id)}" onclick="removePostingEvent(this.dataset.id,this.dataset.step)">지우기</button></div>`).join('');
+    .map(e=>`<div class="posting-step"><span><strong>${esc(e.label)}</strong> · ${esc(fmtDate(e.date))}${e.time?' '+esc(e.time):''} <span class="meta">${esc(eventDaysText(e.date))}</span></span><button type="button" class="btn ghost" aria-label="${esc(e.label)} 일정 지우기" data-id="${esc(p.id)}" data-step="${esc(e.id)}" onclick="removePostingEvent(this.dataset.id,this.dataset.step)">지우기</button></div>`).join('');
   const pid=esc(p.id);
   return `<div class="posting-steps"><strong>전형 일정</strong>${rows||'<p class="meta">서류 발표·인적성·면접 같은 일정을 넣으면 달력과 홈에 나와요.</p>'}`
     +`<div class="posting-step-add"><input id="stepLabel-${pid}" list="stepNames" maxlength="40" placeholder="예: 1차 면접" aria-label="전형 이름"><input id="stepDate-${pid}" type="date" aria-label="전형 날짜"><input id="stepTime-${pid}" type="time" aria-label="전형 시각 (선택)">`
@@ -3472,14 +3525,16 @@ function addPostingEvent(id){
   if(list.length>=LifeLogic.MAX_POSTING_EVENTS){toast('전형 일정은 공고마다 '+LifeLogic.MAX_POSTING_EVENTS+'개까지 넣을 수 있어요.');return;}
   if(list.some(e=>e.label===label&&e.date===date)){toast('같은 전형 일정이 이미 있어요.');return;}
   list.push({id:newId(),label,date,time});
+  const snapshot=JSON.stringify(state.jobPostings);
   p.events=list;
-  const saved=persistState();jobHubRerender(id);
+  const saved=persistOrRollback('jobPostings',snapshot);jobHubRerender(id);
   if(saved)toast('전형 일정을 추가했어요.');
 }
 function removePostingEvent(id,stepId){
   const p=state.jobPostings.find(x=>x.id===id);if(!p)return;
+  const snapshot=JSON.stringify(state.jobPostings);
   p.events=LifeLogic.cleanPostingEvents(p.events).filter(e=>e.id!==stepId);
-  persistState();jobHubRerender(id);
+  commitOrUndo('jobPostings',snapshot,()=>jobHubRerender(id));
 }
 function postingNeedsInfoHTML(p){
   if(p.needsInfo!==true)return '';
@@ -3487,8 +3542,9 @@ function postingNeedsInfoHTML(p){
 }
 function confirmPostingDeadline(id){
   const p=state.jobPostings.find(x=>x.id===id);if(!p)return;
+  const snapshot=JSON.stringify(state.jobPostings);
   p.deadlineGuess=false;p.deadlineChecked=true;
-  const saved=persistState();renderJobHub();
+  const saved=persistOrRollback('jobPostings',snapshot);renderJobHub();
   if(saved)toast('마감일을 확인한 걸로 표시했어요.');
 }
 /* The reset button: asks first when anything is typed, so one slip next to "공고 저장" does not wipe the form. */
@@ -3733,13 +3789,16 @@ function editPosting(id){
 }
 async function deletePosting(id){
   if(!await uiConfirm('이 공고와 지원 준비 기록을 삭제할까요?',{title:'공고 삭제',ok:'삭제',danger:true}))return;
-  state.jobPostings=state.jobPostings.filter(x=>x.id!==id);persistState();renderJobHub();
+  const snapshot=JSON.stringify(state.jobPostings);
+  state.jobPostings=state.jobPostings.filter(x=>x.id!==id);
+  commitOrUndo('jobPostings',snapshot,renderJobHub);
 }
 function setPostingStage(id,stage){
   const p=state.jobPostings.find(x=>x.id===id);if(!p||!postingStages.includes(stage))return;
+  const snapshot=JSON.stringify(state.jobPostings);
   if(p.stage!==stage)p.stageChangedAt=koreaToday();
   p.stage=stage;
-  const saved=persistState();
+  const saved=persistOrRollback('jobPostings',snapshot);
   // Redrawing the list closes every card, so remember which ones were open and open them again.
   const openIds=[...(document.querySelectorAll?.('#savedPostings details[data-posting][open]')||[])].map(d=>d.dataset.posting);
   renderJobHub();
@@ -3759,28 +3818,37 @@ function postingProgressText(p){
 function setPostingTask(id,index,checked){
   jobCollections();
   const p=state.jobPostings.find(x=>x.id===id);if(!p||index<0||index>=POSTING_TASKS.length)return;
-  p.tasks[index]=checked;persistState();
-  // 목록을 다시 그리면 펼쳐 둔 칸이 닫히므로, 카드 겉의 글자만 바꾼다.
+  const snapshot=JSON.stringify(state.jobPostings);
+  p.tasks[index]=checked;
+  // A failed save puts the old list back and redraws; a good one only changes the progress text (a redraw would close open cards).
+  if(!persistOrRollback('jobPostings',snapshot)){renderJobHub();return;}
   document.querySelectorAll('.posting-progress').forEach(el=>{if(el.dataset.id===id)el.innerHTML=postingProgressText(p);});
 }
 function setInterviewDate(id,value){
   if(value&&!LifeLogic.validDate(value)){toast('면접 날짜를 확인해 주세요.');return;}
   const posting=state.jobPostings.find(x=>x.id===id);if(!posting)return;
+  const snapshot=JSON.stringify(state.jobPostings);
   posting.interviewDate=value;
-  if(persistState())toast('저장했어요.');
+  if(persistOrRollback('jobPostings',snapshot))toast('저장했어요.');else renderJobHub();
 }
 function setInterviewTime(id,value){
   if(value&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)){toast('면접 시간을 확인해 주세요.');return;}
   const posting=state.jobPostings.find(x=>x.id===id);if(!posting)return;
-  posting.interviewTime=value;persistState();
+  const snapshot=JSON.stringify(state.jobPostings);
+  posting.interviewTime=value;
+  if(!persistOrRollback('jobPostings',snapshot))renderJobHub();
 }
 /* Display order only (stored order is not changed): open + nearest deadline, open + no deadline,
    applied/finished, then open postings whose deadline has passed. */
+/* Same-day deadlines go by closing time (no time = last), so the one that closes first comes first. */
+function postingDeadlineCompare(a,b){
+  return String(a.deadline||'').localeCompare(String(b.deadline||''))||(LifeLogic.validTime(a.deadlineTime)?a.deadlineTime:'99:99').localeCompare(LifeLogic.validTime(b.deadlineTime)?b.deadlineTime:'99:99');
+}
 function postingsForDisplay(){
   const today=koreaToday();
-  const rank=p=>!['관심','준비 중'].includes(p.stage)?2:!p.deadline?1:p.deadline>=today?0:3;
+  const rank=p=>!['관심','준비 중'].includes(p.stage||'관심')?2:!p.deadline?1:p.deadline>=today?0:3; // no stage = 관심, like every other screen
   return state.jobPostings.map((p,i)=>({p,i,r:rank(p)}))
-    .sort((a,b)=>a.r-b.r||(a.r===0?a.p.deadline.localeCompare(b.p.deadline):0)||a.i-b.i).map(x=>x.p);
+    .sort((a,b)=>a.r-b.r||(a.r===0?postingDeadlineCompare(a.p,b.p):0)||a.i-b.i).map(x=>x.p);
 }
 function renderJobHub(){
   jobCollections();
@@ -3817,6 +3885,15 @@ function fmtDate(s){
   const t=dateDigits(s);
   if(t.length!==8) return s;
   return `${t.slice(0,4)}.${t.slice(4,6)}.${t.slice(6,8)}`;
+}
+/* "D-3 / 오늘 / 지남" for an interview or other step (it is not a deadline, so never "마감"). */
+function eventDaysText(s){
+  const t=dateDigits(s);
+  if(t.length!==8)return '';
+  const iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;
+  if(!LifeLogic.validDate(iso))return '';
+  const n=Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(koreaToday()+'T00:00:00Z'))/86400000);
+  return n<0?'지남':n===0?'오늘':`D-${n}`;
 }
 function daysUntil(s){
   const t=dateDigits(s);
@@ -3866,7 +3943,7 @@ function startCertGoal(){
     state.goalType='cert';state.mainGoal=title;state.parsedGoal=inferGoal(state.mainGoal);
     message='취득 준비 목표를 추가했어요.';
   }
-  if(lookup&&isGoalCertSchedule(lookup.data,lookup.year)) state.certSchedule={...lookup.data,fetchedAt:lookup.fetchedAt};
+  if(lookup&&isGoalCertSchedule(lookup.data,lookup.year)){const {items:_items,...savedData}=lookup.data;state.certSchedule={...savedData,fetchedAt:lookup.fetchedAt};}
   const saved=persistState();
   toast(saved?message:'저장하지 못했어요. 백업 후 공간을 확보해 주세요.',saved?0:6000);go('goals');
 }
@@ -3885,7 +3962,9 @@ function openFavoriteCert(button){
 }
 async function removeFavoriteCert(code,name){
   if(!await uiConfirm('관심 자격증에서 뺄까요?',{title:'관심 자격증 해제',ok:'빼기',danger:true}))return;
-  state.favoriteCerts=(state.favoriteCerts||[]).filter(x=>code?x.code!==code:x.name!==name);persistState();renderMy(); // items without a code (from an old file) are removed by name
+  const snapshot=JSON.stringify(state.favoriteCerts||[]);
+  state.favoriteCerts=(state.favoriteCerts||[]).filter(x=>code?x.code!==code:x.name!==name);
+  commitOrUndo('favoriteCerts',snapshot,renderMy); // items without a code (from an old file) are removed by name
 }
 function favoriteCertHTML(){
   return (state.favoriteCerts||[]).map(x=>`<div class="card"><button class="btn secondary" data-name="${esc(x.name)}" data-code="${esc(x.code)}" onclick="openFavoriteCert(this)">${esc(x.name)} · 일정 보기</button><button class="btn ghost" data-code="${esc(x.code)}" data-name="${esc(x.name)}" onclick="removeFavoriteCert(this.dataset.code,this.dataset.name)">관심 해제</button></div>`).join('')||'<p class="meta">자격증 검색에서 관심 종목을 저장해 보세요.</p>';
@@ -3902,7 +3981,7 @@ function certRoundsHTML(data){
 function initCertSearch(){
   const year=document.getElementById('certYear');
   if(!year.options.length){
-    const current=new Date().getFullYear();
+    const current=Number(koreaToday().slice(0,4)); // the server also counts years by Korean time
     year.innerHTML=[current-1,current,current+1].map(y=>`<option value="${y}" ${y===current?'selected':''}>${y}년</option>`).join('');
   }
   const input=document.getElementById('certSearchInput');
@@ -3913,10 +3992,12 @@ function initCertSearch(){
     .find(x=>{const got=x&&certNameKey(x.data?.qualification?.name);return want&&got&&(want===got||got.includes(want)||want.includes(got));});
   if(known){
     const status=document.getElementById('liveCertStatus'),box=document.getElementById('liveCertResults');
-    const when=known.fetchedAt?String(known.fetchedAt).slice(0,10):'';
+    const fetchedMs=Date.parse(known.fetchedAt||'');
+    const when=Number.isFinite(fetchedMs)?LifeLogic.koreaDate(fetchedMs):'';
     if(known.data.year&&[...year.options].some(o=>o.value===String(known.data.year))) year.value=String(known.data.year);
     status.innerHTML=`<strong>📦 저장된 일정${when?` · 조회일 ${esc(when)}`:''}</strong><p class="meta">${esc(known.data.qualification.name)} · 종목코드 ${esc(known.data.qualification.code||'')}</p><button class="btn secondary" onclick="loadLiveCertSchedule()">최신 일정 다시 조회</button>`;
-    box.innerHTML=known.data.items?.length?certRoundsHTML(known.data):'';
+    // The saved copy keeps only `rounds` (the flat list is rebuilt from it), so look at what can really be shown.
+    box.innerHTML=Array.isArray(known.data.rounds)&&LifeLogic.scheduleItems(known.data).length?certRoundsHTML(known.data):'';
     document.getElementById('certSearchMatches').innerHTML='';
     return;
   }
@@ -4017,7 +4098,7 @@ async function loadLiveCertSchedule(){
   if(!status||!box) return;
   const input=document.getElementById('certSearchInput');
   const name=input?.value.trim()||certQueryName();
-  const year=document.getElementById('certYear').value||new Date().getFullYear();
+  const year=document.getElementById('certYear').value||koreaToday().slice(0,4);
   const version=++certScheduleVersion;
   certScheduleController?.abort();
   certScheduleController=new AbortController();
