@@ -39,7 +39,7 @@ test('home shows how many minutes were focused today, with and without schedule 
 test('the opportunities screen has no developer wording and the certificate screen says what it does',()=>{
   const opp=section('opportunities');
   assert.doesNotMatch(opp,/프로토타입|예시 데이터|테스트/);
-  assert.match(opp,/내 목표와 저장한 공고를 바탕으로 기회를 모아 보여 드려요/);
+  assert.match(opp,/내 목표에 맞는 바로가기를 모아 보여 드려요/);
   const cert=section('cert');
   assert.match(cert,/자격증 이름을 검색해 시험일정을 확인하는 화면이에요/);
   assert.doesNotMatch(cert,/내 목표와 연결된 자격정보를 확인하는 화면이에요/);

@@ -628,7 +628,7 @@ h3{font-size:16px;line-height:1.4}
     <div id="liveCertStatus" class="card" role="status" aria-live="polite"><strong>종목을 선택하면 실제 접수일·시험일을 확인할 수 있어요.</strong></div>
     <div id="liveCertResults"></div>
     <p>자격증 이름을 검색해 시험일정을 확인하는 화면이에요.</p>
-    <p class="meta">조회한 일정은 이 기기에 저장돼요. 변경될 수 있으니 <a href="https://www.q-net.or.kr" target="_blank" rel="noopener noreferrer">Q-Net 공식 홈페이지</a>에서 최종 확인해 주세요.</p>
+    <p class="meta">내 목표의 자격증을 조회하면 이 기기에 저장돼요. 다른 종목은 화면을 나가면 사라져요. 변경될 수 있으니 <a href="https://www.q-net.or.kr" target="_blank" rel="noopener noreferrer">Q-Net 공식 홈페이지</a>에서 최종 확인해 주세요.</p>
     <div class="actions">
       <button class="btn ghost" onclick="saveFavoriteCert()">♡ 관심 저장</button>
       <button class="btn primary" onclick="startCertGoal()">🎯 취득 준비</button>
@@ -671,9 +671,9 @@ h3{font-size:16px;line-height:1.4}
 
   <section id="opportunities" class="screen">
     <div class="topbar"><h2 style="margin:0">✨ 기회</h2></div>
-    <p class="muted">내 목표와 저장한 공고를 바탕으로 기회를 모아 보여 드려요.</p>
+    <p class="muted">내 목표에 맞는 바로가기를 모아 보여 드려요.</p>
     <div class="pillbar"><button class="pill active" data-filter="all" onclick="filterOpportunities('all')">전체</button><button class="pill" data-filter="job" onclick="filterOpportunities('job')">취업</button><button class="pill" data-filter="policy" onclick="filterOpportunities('policy')">정책</button><button class="pill" data-filter="cert" onclick="filterOpportunities('cert')">자격증</button></div>
-    <h3 class="section-title">맞춤 추천</h3>
+    <h3 class="section-title">바로가기</h3>
     <button class="btn primary" onclick="go('jobHub')">💼 관심 회사·공고 관리</button><div id="opportunityFeed"></div>
   </section>
 
@@ -892,14 +892,20 @@ let lifeAIReloadingForStorage=false;
 /* Size of the records at the last save, so the backup reminder can tell when storage is nearly full. */
 let savedStateChars=savedState?savedState.length:0;
 /* Characters held by the kept copies (before a restore, damaged originals): they share the browser's storage with the records. */
+/* The size of the kept copies is only needed for the "storage is nearly full" reminder, so it is worked out again at most once a minute
+   (and at once after a copy is kept or deleted), not on every redraw of Home. */
+let keptCharsCache={at:0,value:0};
 function keptStorageChars(){
+  if(Date.now()-keptCharsCache.at<60000)return keptCharsCache.value;
   let total=0;
   try{
     for(const key of [BEFORE_RESTORE_KEY,BEFORE_RESTORE_OLDER_KEY]){const raw=localStorage.getItem(key);if(raw!==null)total+=raw.length;}
     for(const x of damagedArchives())total+=x.raw.length;
   }catch(e){}
+  keptCharsCache={at:Date.now(),value:total};
   return total;
 }
+function forgetKeptStorageChars(){keptCharsCache={at:0,value:0};}
 function persistState(){
   if(lifeAIRestoring||lifeAIHoldSaves||lifeAIReloadingForStorage)return false;
   try {
@@ -1104,7 +1110,7 @@ function makeLifeAIBackup(){
   const hadBackupAt=Object.prototype.hasOwnProperty.call(state,'lastBackupAt'),previousBackupAt=state.lastBackupAt;
   const exportedAt=new Date().toISOString();
   state.lastBackupAt=exportedAt;
-  const backupState=JSON.parse(JSON.stringify(state));
+  const backupState={...state}; // a shallow copy is enough: only two top-level keys are removed and nothing is changed inside
   delete backupState.focusRun; // a running timer in a file would be counted as a finished session when restored later
   delete backupState.backupSnoozeUntil; // "remind me later" belongs to this phone only; a new phone should not inherit it
   const payload={format:LIFE_AI_BACKUP_FORMAT,version:LIFE_AI_BACKUP_VERSION,exportedAt,state:backupState};
@@ -1245,11 +1251,13 @@ function backupError(message){return Object.assign(new Error(message),{friendly:
    Returns true when the newest copy is really stored. If there is no room for the older copy, it is skipped (the newest is more useful). */
 /* Puts the two kept copies back exactly as they were ('' / null = there was none). A failed restore must not leave an extra copy behind. */
 function putBackRestoreKeeps(newer,older){
+  forgetKeptStorageChars();
   for(const [key,value] of [[BEFORE_RESTORE_KEY,newer],[BEFORE_RESTORE_OLDER_KEY,older]]){
     try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch(e){}
   }
 }
 function keepBeforeRestore(snapshot){
+  forgetKeptStorageChars();
   const newer=localStorage.getItem(BEFORE_RESTORE_KEY),older=localStorage.getItem(BEFORE_RESTORE_OLDER_KEY);
   try{
     if(newer!==null){try{localStorage.setItem(BEFORE_RESTORE_OLDER_KEY,newer);}catch(e){}}
@@ -1306,6 +1314,7 @@ async function undoRestore(key){
 }
 /* The broken originals kept after a failed start can be deleted once they were downloaded (or are not needed). */
 async function deleteDamagedArchives(){
+  forgetKeptStorageChars();
   const list=damagedArchives();
   if(!list.length){toast('지울 손상 원본이 없어요.');return;}
   if(!await uiConfirm('이 기기에 보관한 손상된 원본 '+list.length+'개를 지울까요?\n지우면 다시 받을 수 없어요. 먼저 "손상된 원본 내려받기"로 파일을 받아 두면 좋아요.',{title:'손상된 원본 지우기',ok:'지우기',danger:true}))return;
@@ -1317,6 +1326,7 @@ async function deleteRestoreKeep(key){
   if(![BEFORE_RESTORE_KEY,BEFORE_RESTORE_OLDER_KEY].includes(key))return;
   if(!await uiConfirm('이 보관본을 지울까요? 지우면 이 기록으로는 되돌릴 수 없어요.',{title:'보관본 지우기',ok:'지우기',danger:true}))return;
   try{localStorage.removeItem(key);}catch(e){}
+  forgetKeptStorageChars();
   renderMy();
   toast('보관본을 지웠어요.');
 }
@@ -1374,7 +1384,7 @@ async function resetPrototype(){
   // the reminder kept on the server (phone address, time, days) is removed first, otherwise it keeps sending after everything is erased
   await journalPushForget();
   try { localStorage.removeItem(STORAGE_KEY); } catch(e) { lifeAIRestoring=false; toast('기록을 지우지 못했어요. 다시 시도해 주세요.'); return; }
-  try { localStorage.removeItem(BEFORE_RESTORE_KEY); localStorage.removeItem(BEFORE_RESTORE_OLDER_KEY); } catch(e) {}
+  try { localStorage.removeItem(BEFORE_RESTORE_KEY); localStorage.removeItem(BEFORE_RESTORE_OLDER_KEY); localStorage.removeItem(PUSH_SENT_KEY); } catch(e) {}
   try { for(const x of damagedArchives()) localStorage.removeItem(x.key); } catch(e) {}
   location.reload();
 }
@@ -1811,7 +1821,7 @@ function opportunityCards(){
   if(state.goalType==='cert'){
     return `
       <div class="stack">
-        <div class="card opportunity" data-kind="cert"><span class="tag">🏅 자격증</span><strong>${esc(state.mainGoal.replace(' 준비',''))}</strong><span class="meta">Q-Net 연동 시 실제 원서접수·시험 일정을 확인해요.</span><button class="btn secondary" onclick="go('cert')">일정 확인</button></div>
+        <div class="card opportunity" data-kind="cert"><span class="tag">🏅 자격증</span><strong>${esc(state.mainGoal.replace(' 준비',''))}</strong><span class="meta">Q-Net에서 실제 원서접수·시험 일정을 조회해 보여 줘요.</span><button class="btn secondary" onclick="go('cert')">일정 확인</button></div>
         <div class="card opportunity" data-kind="job"><span class="tag">💼 취업</span><strong>관련 직무 기회 탐색</strong><span class="meta">자격증과 연결되는 직무를 찾아볼 수 있어요.</span><button class="btn secondary" onclick="go('jobHub')">취업 관리 열기</button></div>
       </div>`;
   }
@@ -1827,7 +1837,7 @@ function opportunityCards(){
   }
   return `
     <div class="stack">
-      <div class="card opportunity" data-kind="other"><span class="tag">✨ 목표 기반</span><strong>내 목표와 연결된 첫 기회 찾기</strong><span class="meta">“${esc(state.mainGoal || '내 목표')}”를 기준으로 연결된 기회를 찾아 줄 거예요.</span><span class="meta">🛠 준비 중이에요</span></div>
+      <div class="card opportunity" data-kind="other"><span class="tag">✨ 목표 기반</span><strong>“${esc(state.mainGoal || '내 목표')}” 실행하기</strong><span class="meta">직접 입력한 목표는 자동으로 찾아 주는 기회가 없어요. 일정과 습관으로 쪼개서 실천해 보세요.</span><button class="btn secondary" onclick="go('calendar')">일정·습관 열기</button></div>
     </div>`;
 }
 
@@ -1950,7 +1960,11 @@ function koreaToday(){return LifeLogic.koreaDate(Date.now());}
 let swRegistration=null;
 /* A new service worker does not change a screen that is already open. Check for a new version whenever the app
    becomes visible, and offer a reload button (no automatic reload, so typed text is never lost). */
+let lastUpdateCheck=0;
 function checkForAppUpdate(){
+  // the browser also checks when the app is opened and about once a day; coming back to the app is not asked every time
+  if(Date.now()-lastUpdateCheck<15*60000)return;
+  lastUpdateCheck=Date.now();
   try{const pending=swRegistration&&swRegistration.update&&swRegistration.update();if(pending&&pending.catch)pending.catch(()=>{});}catch(e){}
 }
 let updateBannerDismissed=false;
@@ -2204,6 +2218,13 @@ function plannerSearchResultsHTML(){
   const icon={entry:'📌',job:'💼',cert:'🏅'};
   return list.map(r=>`<button type="button" class="search-result" data-kind="${esc(r.kind)}" data-date="${esc(r.date)}" data-id="${esc(r.id||'')}" onclick="plannerSearchOpen(this.dataset.kind,this.dataset.date,this.dataset.id)"><span class="search-date">${r.date?esc(fmtDate(r.date)):'날짜 없음'}</span><span><strong>${icon[r.kind]||'📌'} ${esc(r.title)}</strong>${r.sub?`<br><span class="meta">${esc(r.sub)}</span>`:''}</span></button>`).join('');
 }
+/* typing: the search starts a moment after the last key (and not in the middle of a Korean letter), not on every key */
+let plannerSearchTimer=null;
+function plannerSearchTyped(value){
+  plannerSearchQuery=String(value||'').slice(0,60);
+  clearTimeout(plannerSearchTimer);
+  plannerSearchTimer=setTimeout(()=>plannerSearchRun(plannerSearchQuery),250);
+}
 function plannerSearchRun(value){
   plannerSearchQuery=String(value||'').slice(0,60);
   const box=document.getElementById('plannerSearchResults');
@@ -2224,7 +2245,7 @@ function plannerSearchOpen(kind,date,id){
   if(LifeLogic.validDate(date))plannerGoToDate(date);
 }
 function plannerSearchHTML(){
-  return `<div class="planner-search"><input id="plannerSearch" type="search" placeholder="🔍 일정·공고 검색 (예: 치과)" maxlength="60" value="${esc(plannerSearchQuery)}" oninput="plannerSearchRun(this.value)" aria-label="일정 검색"><div id="plannerSearchResults">${plannerSearchResultsHTML()}</div></div>`;
+  return `<div class="planner-search"><input id="plannerSearch" type="search" placeholder="🔍 일정·공고 검색 (예: 치과)" maxlength="60" value="${esc(plannerSearchQuery)}" oninput="plannerSearchTyped(this.value)" aria-label="일정 검색"><div id="plannerSearchResults">${plannerSearchResultsHTML()}</div></div>`;
 }
 function plannerToggle(id,date){
   const e=plannerEntries().find(x=>x.id===id);
@@ -2683,10 +2704,12 @@ function progressInsightsHTML(){
   const {start,end,dates}=LifeLogic.periodDates(today,monthly?'month':'week');
   const habits=habitEntries();
   const history=focusHistory();
+  // each habit's ticked days as a Set, made once (looking through the whole list for every day and habit gets slow after a year)
+  const tickSets=new Map(habits.map(h=>[h,new Set(Array.isArray(h.checks)?h.checks:[])]));
   const days=dates.map(date=>{
     // a rest day is not counted against the rate (unless the habit was done anyway)
     // a habit counts on its start day and later, and also on a ticked day just before it (the "어제 체크" of a habit made today)
-    const ticked=h=>Array.isArray(h.checks)&&h.checks.includes(date);
+    const ticked=h=>tickSets.get(h).has(date);
     const exists=h=>!h.createdAt||h.createdAt<=date||(ticked(h)&&date>=plannerDateOffset(h.createdAt,-1));
     const possible=date<=today?habits.filter(h=>exists(h)&&(!LifeLogic.isHabitRestDay(h,date)||ticked(h))).length:0;
     const done=date<=today?habits.filter(h=>exists(h)&&ticked(h)).length:0;
@@ -2781,7 +2804,7 @@ function focusHistoryHTML(){
     </div>
     <details class="focus-history-more" ${focusHistoryOpen?'open':''} ontoggle="focusHistoryOpen=this.open"><summary>목표별 기록·최근 활동 보기</summary><h4>목표별 누적 집중</h4>
     ${breakdown.map(x=>`<p class="meta">${x.label}: ${Math.floor(x.minutes/60)}시간 ${x.minutes%60}분</p>`).join('')}
-    <p class="meta">타이머가 0초까지 완료된 세션이 자동으로 기록됩니다. 중간에 종료한 시간은 포함하지 않으며, 타이머 없이 한 공부는 아래에서 직접 추가할 수 있어요.</p>
+    <p class="meta">끝까지 마친 세션은 자동으로 기록돼요. 중간에 그만둘 때는 초기화에서 지금까지 한 시간을 기록할지 고를 수 있어요. 타이머 없이 한 공부는 아래에서 직접 추가할 수 있어요.</p>
     ${history.slice(0,focusHistoryShown).map(x=>`<div class="planner-item"><p class="meta" style="margin:0">${esc(plannerDateText(x.date))} · ${esc(categories[x.category]||'기타')} · ${Number(x.minutes)||0}분</p>${x.completedAt?`<button class="btn ghost habit-remove" aria-label="${esc(x.date)} ${Number(x.minutes)||0}분 기록 삭제" data-id="${esc(x.completedAt)}" onclick="focusHistoryRemove(this.dataset.id)">삭제</button>`:''}</div>`).join('')}
     ${history.length>focusHistoryShown?`<button type="button" class="btn ghost" onclick="focusHistoryMore()">이전 기록 더 보기 (${history.length-focusHistoryShown}개 남음)</button>`:''}
     <h4>기록 직접 추가</h4>
@@ -2989,8 +3012,8 @@ function todayTasksHTML(){
 function plannerFocusHTML(){
   const agenda=plannerAgenda();
   const urgent=agenda.filter(e=>e.priority==='high'||e.origin==='external');
-  return `<div class="card"><h3>✨ 앞으로 7일 · AI 실행 브리핑</h3>
-    <p class="meta">내 일정과 저장한 채용 마감일을 바탕으로 중요한 일을 정리했어요. AI 서버 분석이 아닌 일정 기반 추천입니다.</p>
+  return `<div class="card"><h3>✨ 앞으로 7일 일정 정리</h3>
+    <p class="meta">내 일정과 저장한 채용 마감일을 날짜순으로 모아 보여 줘요.</p>
     ${urgent.length?`<strong>먼저 확인할 일정</strong><div class="stack">${urgent.slice(0,5).map(e=>`<p>🔔 ${esc(plannerDateText(e.occursOn))} · ${esc(e.title)}</p>`).join('')}</div>`:'<p class="meta">우선 확인할 마감일이나 높은 우선순위 일정이 없어요.</p>'}
     <strong>7일간 예정된 일정 ${agenda.length}건</strong>
     ${agenda.slice(0,8).map(e=>`<p class="meta">${esc(plannerDateText(e.occursOn))} · ${esc(e.title)}</p>`).join('')}
@@ -3523,6 +3546,7 @@ async function journalPushSend(body){
 function journalServiceWorkerReady(ms){
   return Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(new Error('service worker not ready')),ms||5000))]);
 }
+const PUSH_SENT_KEY='lifeAIPushSent';
 /* True after a save to the server failed (offline, server down): tried again when the phone is online / the app is shown again. */
 let journalPushPending=false;
 async function journalPushSync(){
@@ -3542,9 +3566,19 @@ async function journalPushSyncOnce(){
       return false;
     }
     const s=journalSettings(),today=koreaToday();
-    return Boolean(await journalPushSend({action:'save',subscription:subscription.toJSON(),
+    const body={action:'save',subscription:subscription.toJSON(),
       settings:{remind:s.remind,time:s.time,days:s.days,message:s.message,lastNotified:s.lastNotified},
-      doneDate:journalEntry(today)?today:''}));
+      doneDate:journalEntry(today)?today:''};
+    // The same content is not sent again on every app opening. It is still sent at least once a week, because the server
+    // cleans away phones it has not heard from for a long time.
+    const signature=JSON.stringify(body);
+    try{
+      const last=JSON.parse(localStorage.getItem(PUSH_SENT_KEY)||'null');
+      if(last&&last.signature===signature&&Date.now()-last.at<7*86400000)return true;
+    }catch(e){}
+    const ok=Boolean(await journalPushSend(body));
+    if(ok){try{localStorage.setItem(PUSH_SENT_KEY,JSON.stringify({signature,at:Date.now()}));}catch(e){}}
+    return ok;
   }catch(e){return false;}
 }
 function journalPushSyncSoon(){
@@ -3624,7 +3658,7 @@ function goalTypeName(type){return Object.hasOwn(GOAL_TYPE_NAMES,type)?GOAL_TYPE
 function renderMy(){
   const c=document.getElementById('myContent');
   c.innerHTML=`
-    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p><p class="meta" id="myServerNotice">자격증 화면을 열거나 링크 읽기를 쓸 때만, 목표에서 뽑은 자격증 이름이나 붙여넣은 링크가 서버를 거쳐 Q-Net·해당 사이트로 보내져요. 이 앱은 그 내용을 따로 저장하지 않아요.</p></div>
+    <div class="card"><h3>${esc(getNick())}님 👋</h3><p class="muted">지금 입력한 정보만 추천에 사용하고 있어요.</p><p class="meta" id="myServerNotice">다음 경우에는 정보가 서버를 거쳐요. 자격증 화면을 열거나 링크 읽기를 쓰면, 목표에서 뽑은 자격증 이름이나 붙여넣은 링크가 서버를 거쳐 Q-Net·해당 사이트로 보내져요. 이 앱은 그 내용을 따로 저장하지 않아요. 꺼진 앱 알림을 켠 경우에는 알림 주소·시간·요일·문구와 오늘 기록했는지(기록 내용은 아님)가 알림 서버에 저장돼요.</p></div>
     <h3 class="section-title">현재 목표</h3>
     <div class="card"><strong>🎯 ${esc(state.mainGoal || '아직 목표 없음')}</strong></div>
     <h3 class="section-title">저장된 정보</h3>
@@ -4091,8 +4125,14 @@ function renderJobHub(){
   document.getElementById('watchCompanies').innerHTML=state.watchCompanies.map(c=>`<div class="card"><h3>${esc(c.name)}</h3><p class="meta">관심 회사 · 공고는 아래 링크에서 직접 확인해 주세요.</p>${safeUrl(c.url)?`<a class="btn primary" href="${esc(safeUrl(c.url))}" target="_blank" rel="noopener noreferrer">등록한 공식 채용 페이지</a>`:''}${companySearchLinks(c.name)}<button class="btn secondary" data-id="${esc(c.id)}" onclick="startPostingForCompany(this.dataset.id)">이 회사 공고 저장</button><button class="btn ghost" data-id="${esc(c.id)}" onclick="removeWatchCompany(this.dataset.id)">관심 회사 해제</button></div>`).join('')||'<div class="card"><p class="meta">아직 관심 회사가 없어요. 위 \'＋ 관심 회사 등록\'에서 추가해 보세요.</p></div>';
   const today=koreaToday();
   const shown=postingsForDisplay(),active=shown.filter(p=>!postingIsEnded(p,today)),ended=shown.filter(p=>postingIsEnded(p,today));
-  document.getElementById('savedPostings').innerHTML=postingSummaryHTML(shown)+active.map(postingCardHTML).join('')+(ended.length?`<details ${endedPostingsOpen?'open':''} ontoggle="endedPostingsOpen=this.open"><summary>끝난 공고 ${ended.length}개 (합격·불합격·지원 취소·마감 지남)</summary><div class="stack">${ended.map(postingCardHTML).join('')}</div></details>`:'')
+  document.getElementById('savedPostings').innerHTML=postingSummaryHTML(shown)+active.map(postingCardHTML).join('')+(ended.length?`<details ${endedPostingsOpen?'open':''} ontoggle="endedPostingsToggled(this.open)"><summary>끝난 공고 ${ended.length}개 (합격·불합격·지원 취소·마감 지남)</summary><div class="stack">${endedPostingsOpen?ended.map(postingCardHTML).join(''):''}</div></details>`:'')
     ||'<div class="card"><p class="meta">공고 링크를 저장하면 준비 체크리스트와 마감일을 함께 관리할 수 있어요.</p></div>';
+}
+/* The ended postings' cards are only built while that group is open (a long list of old cards made every redraw slow). */
+function endedPostingsToggled(open){
+  const wasOpen=endedPostingsOpen;
+  endedPostingsOpen=open;
+  if(open&&!wasOpen)renderJobHub();
 }
 /* 끝난 공고: 결과가 나온 공고, 또는 아직 지원하지 않았는데 마감이 지난 공고. 화면에서 나누기만 하고 데이터는 그대로 둔다. */
 let endedPostingsOpen=false;

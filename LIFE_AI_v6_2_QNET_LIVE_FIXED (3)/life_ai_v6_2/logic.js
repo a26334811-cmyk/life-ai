@@ -35,8 +35,10 @@
     return ok;
   }
 
+  // made once: building an Intl formatter is slow and "today" is asked for dozens of times per screen
+  const KOREA_DATE_FORMAT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   function koreaDate(ms) {
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(ms));
+    return KOREA_DATE_FORMAT.format(new Date(ms));
   }
 
   function dateOffset(date, days) {
@@ -125,6 +127,11 @@
     }
     for (const item of Array.isArray(items) ? items : []) {
       if (!item || typeof item !== 'object' || !validDate(item.date)) continue;
+      if (!isRepeating(item)) {
+        // a one-time item sits on one day: look that day up directly instead of testing every cell
+        if (!(item.until && item.date > item.until) && result.has(item.date)) result.get(item.date).push(item);
+        continue;
+      }
       const skip = Array.isArray(item.skipDates) && item.skipDates.length ? new Set(item.skipDates) : null;
       const startNum = Math.round(Date.parse(item.date + 'T00:00:00Z') / 86400000);
       const startDay = Number(item.date.slice(8, 10));

@@ -112,7 +112,7 @@ test('an open app asks the service worker for a new version when it becomes visi
   a.run('swRegistration=null');
   a.fire('visibilitychange'); // no registration yet: must not fail
   a.context.__reg={update:()=>{updates++;return Promise.resolve();}};
-  a.run('swRegistration=__reg');
+  a.run('swRegistration=__reg;lastUpdateCheck=0');
   a.fire('visibilitychange');
   assert.equal(updates,1);
   a.context.document.hidden=true;
@@ -1163,8 +1163,10 @@ test('finished postings are folded away so the postings to act on stay on top, a
   ];
   const a=postingsApp(list);
   a.run('renderJobHub()');
+  assert.doesNotMatch(a.el('savedPostings').innerHTML,/회사rejected /,'closed: the ended cards are not built yet');
+  a.run('endedPostingsToggled(true)'); // opening the group builds them
   const html=a.el('savedPostings').innerHTML;
-  const split=html.search(/<details\s+ontoggle/);
+  const split=html.search(/<details[^>]*ontoggle="endedPostingsToggled/);
   assert.ok(split>0,'a folded area exists');
   const top=html.slice(0,split),folded=html.slice(split);
   for(const name of ['live','applied','interview','nodate'])assert.ok(top.includes('회사'+name+' '),name+' stays on top (still in progress)');

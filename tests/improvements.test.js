@@ -224,7 +224,7 @@ test('saved postings are shown by deadline urgency without changing the stored o
   const a=createApp(JSON.stringify({jobPostings:list}));
   const ids=JSON.parse(a.run('JSON.stringify(postingsForDisplay().map(p=>p.id))'));
   assert.deepEqual(ids,['today','soon','late','none1','none2','applied','result','past']);
-  a.run('renderJobHub()');
+  a.run('endedPostingsOpen=true;renderJobHub()');
   const html=a.el('savedPostings').innerHTML;
   assert.ok(html.indexOf('<h3>today ·')<html.indexOf('<h3>past ·'));
   assert.deepEqual(a.saved().jobPostings?.map(p=>p.id)??list.map(p=>p.id),list.map(p=>p.id));

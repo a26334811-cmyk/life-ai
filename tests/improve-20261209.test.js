@@ -239,12 +239,12 @@ test('"모두 지우기" also removes the kept copies and tells the server to st
 /* #1223 */
 test('the storage warning counts the kept copies, and a failed save names them',()=>{
   const a=createApp(JSON.stringify({mainGoal:'x',nickname:'a',activity:['a','b','c'],lastBackupAt:'2026-04-01T00:00:00Z'}),{search:''});
-  a.storage.set(BEFORE,'가'.repeat(4100000));
+  a.storage.set(BEFORE,'가'.repeat(4100000));a.run('forgetKeptStorageChars()');
   assert.match(a.run('backupNudgeHTML()'),/저장 공간이 거의 찼어요/);
   assert.equal(a.run('keptStorageChars()'),4100000);
   const opts={};
   const b=createApp(JSON.stringify({mainGoal:'x'}),opts);
-  b.storage.set(BEFORE,'{"a":1}');
+  b.storage.set(BEFORE,'{"a":1}');b.run('forgetKeptStorageChars()');
   opts.failSave=true;
   b.run('persistState()');
   assert.match(b.toasts.at(-1),/복원 전 보관본이 공간을 차지/);

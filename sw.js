@@ -5,7 +5,7 @@
    - Shows the "focus finished" notification and opens the app when it is tapped. */
 const CACHE = 'life-ai-shell-v2';
 /* Written by scripts/sync-nested.js: changes whenever the page or its logic changes, so an installed app notices a new version. */
-const BUILD = '110ded2d527b';
+const BUILD = 'febe24947632';
 const NETWORK_TIMEOUT_MS = 3000;
 /* After one request had to give up on a slow network, the next ones answer from the saved copy at once for this long,
    so every file does not wait 3 seconds again. */

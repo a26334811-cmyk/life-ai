@@ -39,7 +39,7 @@ test('#29 opportunity cards no longer have a "둘러보기" button that only sho
   a.run("state.goalType='policy'");
   assert.match(a.run('opportunityCards()'),/준비 중이에요/);
   a.run("state.goalType='other'");
-  assert.match(a.run('opportunityCards()'),/준비 중이에요/);
+  assert.match(a.run('opportunityCards()'),/onclick="go\('calendar'\)"/);
 });
 
 test('#30 every back button has a name and a touch-sized area; cert screen returns to where it came from',()=>{
