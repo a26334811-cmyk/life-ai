@@ -142,7 +142,7 @@ test('home summary is rounded and compact with details available on demand',()=>
   assert.doesNotMatch(html,/자세한 현황 보기/);
   assert.doesNotMatch(html,/<div class="dashboard-stats">/);
   assert.match(html,/\.soft-overview\{[^}]*border-radius:26px/);
-  assert.match(html,/aria-label="시험 일정 보기"/);
+  assert.match(html,/aria-label="시험 보기 \(시험 일정\)"/);
 });
 
 test('every link that opens a new tab hides the app address from the other site',()=>{

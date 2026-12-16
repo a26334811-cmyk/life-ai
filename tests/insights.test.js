@@ -48,7 +48,7 @@ const habits=[
 
 test('weekly report for a week that crosses the end of November (Mon 2026-11-30)',()=>{
   const r=report(setup('2026-11-30',{habits,history}));
-  assert.equal(r.period,'11-29 ~ 12-05');
+  assert.equal(r.period,'11월 29일 ~ 12월 5일');
   // focus: 11-29 30 + 11-30 35 = 65 (11-28 is before the week, 12-01 is after today)
   assert.equal(r.focus,65);
   assert.equal(r.active,2);
@@ -67,7 +67,7 @@ test('focus record: today, this week and total use the same fixed dates',()=>{
 
 test('monthly report for November 2026',()=>{
   const r=report(setup('2026-11-30',{habits,history,period:'month'}));
-  assert.equal(r.period,'11-01 ~ 11-30');
+  assert.equal(r.period,'11월 1일 ~ 11월 30일');
   assert.equal(r.dayButtons,30);
   assert.equal(r.focus,125);        // 60 + 30 + 35
   assert.equal(r.active,3);         // 11-28, 11-29, 11-30
@@ -76,20 +76,20 @@ test('monthly report for November 2026',()=>{
 });
 
 test('week starts on Sunday: today being Sunday, Saturday and the first of a month',()=>{
-  assert.equal(report(setup('2026-11-29')).period,'11-29 ~ 12-05');   // Sunday
-  assert.equal(report(setup('2026-12-05')).period,'11-29 ~ 12-05');   // Saturday
-  assert.equal(report(setup('2026-12-06')).period,'12-06 ~ 12-12');   // next Sunday
-  assert.equal(report(setup('2026-12-01')).period,'11-29 ~ 12-05');   // Tuesday the 1st
+  assert.equal(report(setup('2026-11-29')).period,'11월 29일 ~ 12월 5일');   // Sunday
+  assert.equal(report(setup('2026-12-05')).period,'11월 29일 ~ 12월 5일');   // Saturday
+  assert.equal(report(setup('2026-12-06')).period,'12월 6일 ~ 12월 12일');   // next Sunday
+  assert.equal(report(setup('2026-12-01')).period,'11월 29일 ~ 12월 5일');   // Tuesday the 1st
 });
 
 test('leap year: February 2028 has 29 days, February 2026 has 28',()=>{
   const leap=report(setup('2028-02-29',{period:'month',history:[{date:'2028-02-29',minutes:20,category:'study'},{date:'2028-03-01',minutes:99,category:'study'}]}));
-  assert.equal(leap.period,'02-01 ~ 02-29');assert.equal(leap.dayButtons,29);
+  assert.equal(leap.period,'2월 1일 ~ 2월 29일');assert.equal(leap.dayButtons,29);
   assert.equal(leap.focus,20,'March 1 is outside February');
   const plain=report(setup('2026-02-10',{period:'month'}));
-  assert.equal(plain.period,'02-01 ~ 02-28');assert.equal(plain.dayButtons,28);
+  assert.equal(plain.period,'2월 1일 ~ 2월 28일');assert.equal(plain.dayButtons,28);
   const week=report(setup('2028-02-29',{history:[{date:'2028-02-29',minutes:20,category:'study'}]}));
-  assert.equal(week.period,'02-27 ~ 03-04','the week runs through the leap day into March');
+  assert.equal(week.period,'2월 27일 ~ 3월 4일','the week runs through the leap day into March');
   assert.equal(week.focus,20);
 });
 
@@ -129,7 +129,7 @@ test('monthly report for December 2026: 31 cells, cell colours, nothing after to
     {id:'h',name:'독서',createdAt:'2026-12-10',checks:['2026-12-05','2026-12-10','2026-12-12','2026-12-16']}
   ]});
   const r=report(a);
-  assert.equal(r.period,'12-01 ~ 12-31');
+  assert.equal(r.period,'12월 1일 ~ 12월 31일');
   assert.equal(r.dayButtons,31);
   assert.equal(r.focus,150);                                  // 20 + 10 + 40 + 80
   assert.equal(r.active,5);                                   // 12-01, 12-05, 12-10, 12-12 (habit only), 12-15
@@ -147,7 +147,7 @@ test('a week that crosses New Year runs 12-27 ~ 01-02 and ignores days after tod
     history:[{date:'2026-12-26',minutes:60,category:'study'},{date:'2026-12-27',minutes:30,category:'study'},{date:'2026-12-31',minutes:25,category:'study'},{date:'2027-01-01',minutes:99,category:'study'}],
     habits:[{id:'h',name:'독서',createdAt:'2026-12-30',checks:['2026-12-30','2026-12-31','2027-01-01']}]
   }));
-  assert.equal(r.period,'12-27 ~ 01-02');
+  assert.equal(r.period,'12월 27일 ~ 1월 2일');
   assert.equal(r.focus,55);assert.equal(r.active,3);          // 12-27, 12-30 (habit), 12-31
   assert.deepEqual(r.bars,['일30','월0','화0','수0','목25','금0','토0']);
   assert.equal(r.basis,'2/2');assert.equal(r.rate,'100%');
@@ -155,7 +155,7 @@ test('a week that crosses New Year runs 12-27 ~ 01-02 and ignores days after tod
 
 test('January 1: the monthly report starts a new year and does not count December',()=>{
   const r=report(setup('2027-01-01',{period:'month',history:[{date:'2026-12-31',minutes:50,category:'study'},{date:'2027-01-01',minutes:15,category:'study'}]}));
-  assert.equal(r.period,'01-01 ~ 01-31');assert.equal(r.dayButtons,31);
+  assert.equal(r.period,'1월 1일 ~ 1월 31일');assert.equal(r.dayButtons,31);
   assert.equal(r.focus,15);assert.equal(r.active,1);
   const l=levels(r.html);
   assert.equal(l['2027-01-01'],'max');assert.equal(l['2027-01-02'],'future');

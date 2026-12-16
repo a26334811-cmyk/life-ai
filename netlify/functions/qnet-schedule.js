@@ -180,7 +180,7 @@ function allowedYears(){
 exports.handler=async(event)=>{
   if(!fromOwnSite(event)) return {statusCode:403,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:'이 앱 화면에서만 사용할 수 있어요.'})};
   const rawKey=process.env.DATA_GO_KR_SERVICE_KEY;
-  if(!rawKey) return {statusCode:503,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:'공공데이터포털 인증키가 아직 설정되지 않았어요.'})};
+  if(!rawKey) return {statusCode:503,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:'지금은 시험일정 조회를 쓸 수 없어요. 나중에 다시 열어 주세요.'})};
   const key=normalizeServiceKey(rawKey);
   const name=(event.queryStringParameters?.name||'').trim();
   const year=String(event.queryStringParameters?.year||allowedYears()[1]);
@@ -211,7 +211,7 @@ exports.handler=async(event)=>{
       source:'한국산업인력공단 국가자격 시험일정 조회 API',year,qualification:qual,
       totalCount:items.length,rounds:official.rounds,items,
       officialUrl:official.url,
-      message:items.length?'Q-Net 공식 시험일정을 불러왔어요.':'해당 연도의 종목별 시험일정을 찾지 못했어요. 상시검정 종목은 별도 일정 연동이 필요할 수 있어요.'
+      message:items.length?'Q-Net 공식 시험일정을 불러왔어요.':'이 연도에 공개된 시험일정이 없어요. 상시로 시험을 보는 종목이거나 아직 발표 전일 수 있어요. 다른 연도를 고르거나 Q-Net에서 확인해 주세요.'
     })};
   }catch(e){
     if(e.needsPick) return {statusCode:400,headers:{'content-type':'application/json; charset=utf-8'},body:JSON.stringify({message:e.message,needsPick:true})};

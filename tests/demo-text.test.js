@@ -12,7 +12,7 @@ test('the Q-Net certificate screen has no DEMO tag',()=>{
 test('company choice labels the sample company as "예시", not "DEMO 선택지"',()=>{
   const company=section('company');
   assert.doesNotMatch(company,/DEMO 선택지/);
-  assert.match(company,/<strong>포스코<\/strong><div class="meta">예시<\/div>/);
+  assert.match(company,/<strong>포스코<\/strong><div class="meta">많이 찾는 회사 · 누르면 바로 선택돼요<\/div>/);
 });
 
 test('the MY screen no longer shows the "things to think about while testing" questions',()=>{

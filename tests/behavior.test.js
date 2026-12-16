@@ -326,7 +326,7 @@ test('calendar views show weekday names in Sunday-first order and the right week
   assert.match(a.el('calendarContent').innerHTML,/>일<\/div><div class="planner-weekday">월<\/div><div class="planner-weekday">화<\/div>.*>토<\/div>/);
   a.run("plannerView='day';renderCalendar()");
   assert.match(a.el('calendarContent').innerHTML,/2026-05-05 · 화요일의 일정/);
-  assert.match(a.el('calendarContent').innerHTML,/05-05 \(화\)/);
+  assert.match(a.el('calendarContent').innerHTML,/5월 5일 \(화\)/);
   assert.equal(a.run("weekdayOf('2026-05-03')"),0);
   assert.equal(a.run("weekdayOf('2026-05-09')"),6);
 });

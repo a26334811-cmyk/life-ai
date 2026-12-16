@@ -292,10 +292,11 @@ test('share target declares its encoding so Chrome reports no manifest warnings'
   assert.equal(manifest.share_target.enctype,'application/x-www-form-urlencoded');
 });
 
-test('certificate screen (real Q-Net data) has no DEMO tag, while the example policy screen keeps it',()=>{
+test('certificate screen (real Q-Net data) has no DEMO tag, while the unfinished policy screen says it is being prepared',()=>{
   const section=id=>html.match(new RegExp('<section id="'+id+'" class="screen">[\\s\\S]*?</section>'))[0];
   assert.doesNotMatch(section('cert'),/DEMO/);
-  assert.match(section('policy'),/DEMO/);
+  assert.match(section('policy'),/준비 중/);
+  assert.doesNotMatch(section('policy'),/DEMO/,'the unfinished screen says it is being prepared, not DEMO');
 });
 
 test('README and the PR draft say the company name can be a marked guess from the page author',()=>{

@@ -431,7 +431,22 @@ h3{font-size:16px;line-height:1.4}
 .habit-add .planner-form{margin-top:12px}
 .focus-history-more h4{margin:12px 0 8px}
 .focus-history-more p.meta{margin:6px 0}
-  </style>
+  /* 2026-12-16: finger-size buttons and a few reading fixes. This block is last on purpose, so earlier rules cannot undo it. */
+.planner-toolbar button.btn{min-height:44px}
+.planner-toolbar .planner-date-nav button.btn{height:44px}
+.insights-switch button.btn{min-height:44px;padding:8px 14px}
+.recovery-choices button.btn{min-height:44px}
+.pill{min-height:44px;display:inline-flex;align-items:center}
+#jobHub summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+#focusPanel .focus-options select{font-size:16px}
+#plannerDayList{scroll-margin-top:72px}
+.app:has(~ #saveFailBanner:not([hidden])),body:has(#saveFailBanner:not([hidden])) .app{padding-top:84px}
+.update-banner-close{position:fixed;left:calc(50% + min(195px,calc(50% - 18px)) - 46px);bottom:calc(144px + env(safe-area-inset-bottom,0px) + 2px);width:44px;height:44px;border:0;border-radius:14px;background:transparent;color:#fff;font-size:18px;font-weight:800;cursor:pointer;z-index:32}
+.update-banner-close[hidden]{display:none}
+.update-banner{padding-right:52px}
+.planner-day.other.d-red strong,.planner-day.other.d-red .pd-hol{color:#a55f5f}
+.planner-day.other.d-blue strong{color:#5f72a0}
+</style>
 </head>
 <body>
 <div class="app">
@@ -440,6 +455,7 @@ h3{font-size:16px;line-height:1.4}
     <h1>내 목표에 필요한 기회를 찾고<br>해야 할 일을 챙겨드려요.</h1>
     <p class="muted">찾아주는 데서 끝나지 않고, 해낼 때까지.</p>
     <div style="margin-top:28px"><button class="btn primary" onclick="go('name')">시작하기</button></div>
+    <div style="margin-top:14px"><button class="btn ghost" onclick="openLifeAIBackup()">📂 백업 파일이 있어요 · 불러오기</button><p class="meta">폰을 바꿨다면 이전 폰에서 만든 백업 파일로 기록을 그대로 옮길 수 있어요.</p></div>
   </section>
 
   <section id="name" class="screen">
@@ -475,9 +491,9 @@ h3{font-size:16px;line-height:1.4}
     <h2>어느 회사에 관심이 있나요?</h2>
     <div class="field"><input id="companyInput" aria-label="회사명" maxlength="60" value="" placeholder="회사명을 직접 입력하세요" enterkeyhint="go" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();selectCompany()}" /></div>
     <div class="stack">
-      <button class="choice" onclick="selectCompany('포스코')"><span><strong>포스코</strong><div class="meta">예시</div></span><span>›</span></button>
-      <button class="choice" onclick="selectCompany('삼성전자')"><span><strong>삼성전자</strong><div class="meta">목표 입력 예시</div></span><span>›</span></button>
-      <button class="choice" onclick="selectCompany('현대자동차')"><span><strong>현대자동차</strong><div class="meta">목표 입력 예시</div></span><span>›</span></button>
+      <button class="choice" onclick="selectCompany('포스코')"><span><strong>포스코</strong><div class="meta">많이 찾는 회사 · 누르면 바로 선택돼요</div></span><span>›</span></button>
+      <button class="choice" onclick="selectCompany('삼성전자')"><span><strong>삼성전자</strong><div class="meta">많이 찾는 회사 · 누르면 바로 선택돼요</div></span><span>›</span></button>
+      <button class="choice" onclick="selectCompany('현대자동차')"><span><strong>현대자동차</strong><div class="meta">많이 찾는 회사 · 누르면 바로 선택돼요</div></span><span>›</span></button>
     </div>
     <div style="margin-top:18px"><button class="btn primary" onclick="selectCompany()">이 회사로 계속</button></div>
   </section>
@@ -576,12 +592,12 @@ h3{font-size:16px;line-height:1.4}
   </section>
 
   <section id="policy" class="screen">
-    <div class="topbar"><button class="back" aria-label="뒤로" onclick="go('home')">←</button><span class="tag">DEMO</span></div>
+    <div class="topbar"><button class="back" aria-label="뒤로" onclick="go('home')">←</button><span class="tag">준비 중</span></div>
     <h2>🏛 나에게 맞는 지원 조건 확인</h2>
     <div class="card"><p>🟢 현재 입력 정보</p><p>🟡 세부 자격조건은 실제 정책 데이터 연결 후 확인</p><p id="incomeStatus">🟡 소득 정보가 필요한 정책일 수 있어요</p></div>
     <div id="incomeBox" class="card" style="margin-top:12px">
-      <h3>조건을 하나 더 확인하면 더 정확하게 볼 수 있어요.</h3>
-      <p class="meta">이 정보는 이 지원사업의 소득조건 확인에 사용해요.</p>
+      <h3>소득 구간을 저장해 둘 수 있어요.</h3>
+      <p class="meta">지금은 소득 구간만 이 폰에 저장해 둬요. 지원 대상인지 판정하는 기능은 아직 준비 중이에요.</p>
       <select id="incomeSelect" aria-label="소득 구간" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:14px">
         <option value="">소득 구간을 선택해 주세요</option><option>기준 중위소득 100% 이하</option>
         <option>100~150%</option>
@@ -676,8 +692,9 @@ h3{font-size:16px;line-height:1.4}
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<input id="lifeAIBackupFile" type="file" accept=".json,application/json" style="display:none" onchange="importLifeAIBackup(this)" />
 <div id="saveFailBanner" class="save-fail-banner" role="alert" hidden><span>기록을 저장하지 못했어요. 지금 닫으면 방금 입력한 내용이 사라질 수 있어요.</span><button type="button" onclick="exportLifeAIBackup()">지금 백업</button></div>
-<button type="button" id="updateBanner" class="update-banner" hidden onclick="location.reload()">새 버전이 있어요. 눌러서 새로고침</button>
+<button type="button" id="updateBanner" class="update-banner" hidden onclick="location.reload()">새 버전이 있어요. 눌러서 새로고침</button><button type="button" id="updateBannerClose" class="update-banner-close" hidden aria-label="새 버전 안내를 나중에 보기" onclick="dismissUpdateBanner()">✕</button>
 
 <script src="logic.js"></script>
 <script id="logic-guard">
@@ -784,15 +801,15 @@ async function showStartupDamage(){
   if(!d)return;
   if(d.archived){
     startupDamage=null;
-    await uiAlert('저장된 기록을 읽지 못해 새로 시작했어요.\n깨진 원본은 이 기기에 보관해 두었어요. "내 정보" 화면의 "손상된 원본 내려받기"에서 파일로 받을 수 있어요.',{title:'기록을 읽지 못했어요'});
+    await uiAlert('저장된 기록을 읽지 못해 새로 시작했어요.\n깨진 원본은 이 기기에 보관해 두었어요. "MY" 화면의 "손상된 원본 내려받기"에서 파일로 받을 수 있어요.',{title:'기록을 읽지 못했어요'});
     return;
   }
   let choice=null;
   const partial=d.partial===true;
   while(choice!=='download'&&choice!=='fresh'){
     choice=await uiChoice(partial
-      ?'저장된 기록 일부가 깨져서 그 부분은 건너뛰었고, 원본을 이 기기에 따로 보관하지도 못했어요.\n그냥 계속하면 깨진 부분은 사라져요. 먼저 파일로 받아 두면 일부라도 살릴 수 있어요.'
-      :'저장된 기록을 읽지 못했고, 원본을 이 기기에 따로 보관하지도 못했어요.\n그냥 새로 시작하면 이 원본은 사라져요. 먼저 파일로 받아 두면 일부라도 살릴 수 있어요.',
+      ?'저장된 기록 일부가 깨져서 그 부분은 건너뛰었고, 원본을 이 기기에 따로 보관하지도 못했어요.\n그냥 계속하면 깨진 부분은 사라져요. 먼저 파일로 받아 두면 도와줄 사람이 일부라도 살릴 수 있어요. (이 파일은 앱의 백업 복원으로는 열리지 않아요)'
+      :'저장된 기록을 읽지 못했고, 원본을 이 기기에 따로 보관하지도 못했어요.\n그냥 새로 시작하면 이 원본은 사라져요. 먼저 파일로 받아 두면 도와줄 사람이 일부라도 살릴 수 있어요. (이 파일은 앱의 백업 복원으로는 열리지 않아요)',
       [{value:'download',label:'원본을 파일로 내려받기'},{value:'fresh',label:partial?'그냥 계속':'그냥 새로 시작',kind:'danger'}],{title:partial?'일부 기록이 깨졌어요':'기록을 읽지 못했어요'});
   }
   if(choice==='download'){
@@ -831,7 +848,7 @@ if(savedState){
       // Keep the untouched original so nothing is lost, and tell the user once (only if it was really kept).
       const partlyArchived=archiveDamagedState(savedState);
       startupNotice=partlyArchived
-        ?'저장된 기록 일부가 올바르지 않아 건너뛰었어요. 원본은 이 기기에 따로 남겨 두었어요. (내 정보 화면에서 내려받을 수 있어요)'
+        ?'저장된 기록 일부가 올바르지 않아 건너뛰었어요. 원본은 이 기기에 따로 남겨 두었어요. (MY 화면에서 내려받을 수 있어요)'
         :'저장된 기록 일부가 올바르지 않아 건너뛰었어요. 원본을 따로 보관하지 못했어요. 저장 공간을 확인해 주세요.';
       startupNoticeMs=6000;
       if(!partlyArchived){startupDamage={raw:savedState,archived:false,partial:true};lifeAIHoldSaves=true;} // the first save would erase the broken part for good
@@ -839,7 +856,7 @@ if(savedState){
   } else {
     const archived=archiveDamagedState(savedState);
     startupNotice=archived
-      ?'저장된 기록을 읽지 못해 새로 시작해요. 원본은 이 기기에 따로 남겨 두었어요. (내 정보 화면에서 내려받을 수 있어요)'
+      ?'저장된 기록을 읽지 못해 새로 시작해요. 원본은 이 기기에 따로 남겨 두었어요. (MY 화면에서 내려받을 수 있어요)'
       :'저장된 기록을 읽지 못해 새로 시작해요. 원본을 따로 보관하지 못했어요. 저장 공간을 확인해 주세요.';
     startupNoticeMs=6000;
     startupDamage={raw:savedState,archived};
@@ -892,7 +909,7 @@ function persistState(){
     if(banner)banner.hidden=false;
     if(!lifeAISaveWarningShown){
       lifeAISaveWarningShown=true;
-      if(typeof toast==='function')toast(keptStorageChars()?'기록을 저장하지 못했어요. 복원 전 보관본이 공간을 차지하고 있어요. 내 정보 화면에서 보관본을 지우거나 백업해 주세요.':'기록을 저장하지 못했어요. 저장 공간을 확인하고 내 데이터 백업을 이용해 주세요.',6000);
+      if(typeof toast==='function')toast(keptStorageChars()?'기록을 저장하지 못했어요. 복원 전 보관본이 공간을 차지하고 있어요. MY 화면에서 보관본을 지우거나 백업해 주세요.':'기록을 저장하지 못했어요. 저장 공간을 확인하고 내 데이터 백업을 이용해 주세요.',6000);
     }
     return false;
   }
@@ -1280,6 +1297,15 @@ async function undoRestore(key){
   await uiAlert('복원 전 기록으로 되돌렸어요.',{title:'되돌리기 완료'});
   location.reload();
 }
+/* The broken originals kept after a failed start can be deleted once they were downloaded (or are not needed). */
+async function deleteDamagedArchives(){
+  const list=damagedArchives();
+  if(!list.length){toast('지울 손상 원본이 없어요.');return;}
+  if(!await uiConfirm('이 기기에 보관한 손상된 원본 '+list.length+'개를 지울까요?\n지우면 다시 받을 수 없어요. 먼저 "손상된 원본 내려받기"로 파일을 받아 두면 좋아요.',{title:'손상된 원본 지우기',ok:'지우기',danger:true}))return;
+  for(const x of list){try{localStorage.removeItem(x.key);}catch(e){}}
+  renderMy();
+  toast('손상된 원본을 지웠어요.');
+}
 async function deleteRestoreKeep(key){
   if(![BEFORE_RESTORE_KEY,BEFORE_RESTORE_OLDER_KEY].includes(key))return;
   if(!await uiConfirm('이 보관본을 지울까요? 지우면 이 기록으로는 되돌릴 수 없어요.',{title:'보관본 지우기',ok:'지우기',danger:true}))return;
@@ -1317,10 +1343,10 @@ async function importLifeAIBackup(input){
     }catch(error){
       try{if(snapshot!==null)localStorage.setItem(STORAGE_KEY,snapshot);}catch(rollbackError){}
       putBackRestoreKeeps(keepsBefore.newer,keepsBefore.older); // the copy made a moment ago would only use up more space
-      throw backupError('복원 데이터를 저장하지 못했어요. 기존 기록을 유지했어요. 저장 공간이 부족해요. "내 정보" 화면에서 복원 전 보관본을 지우면 공간이 생겨요.');
+      throw backupError('복원 데이터를 저장하지 못했어요. 기존 기록을 유지했어요. 저장 공간이 부족해요. "MY" 화면에서 복원 전 보관본을 지우면 공간이 생겨요.');
     }
     lifeAIRestoring=true;
-    await uiAlert('복원이 완료됐어요. '+(skippedNote?'('+skippedNote+'은(는) 문제가 있어 빼고 복원했어요.) ':'')+(keptBefore?'복원 전 기록은 이 기기에 따로 보관했어요. 잘못 복원했다면 "내 정보" 화면의 "복원 전 기록으로 되돌리기"에서 되돌릴 수 있어요. 보관본은 최근 2번 복원한 것까지 남아요.':snapshot===null?'':'복원 전 기록은 저장 공간이 부족해 따로 보관하지 못했어요.'),{title:'복원 완료'});
+    await uiAlert('복원이 완료됐어요. '+(skippedNote?'('+skippedNote+'은(는) 문제가 있어 빼고 복원했어요.) ':'')+(keptBefore?'복원 전 기록은 이 기기에 따로 보관했어요. 잘못 복원했다면 "MY" 화면의 "복원 전 기록으로 되돌리기"에서 되돌릴 수 있어요. 보관본은 최근 2번 복원한 것까지 남아요.':snapshot===null?'':'복원 전 기록은 저장 공간이 부족해 따로 보관하지 못했어요.'),{title:'복원 완료'});
     location.reload();
   }catch(e){toast(e&&e.friendly?e.message:'백업 파일을 읽지 못했어요. 다시 시도해 주세요.');}
 }
@@ -1335,7 +1361,7 @@ async function resetPrototype(){
       if(pick!=='go')return;
     }
   }
-  if(!await uiConfirm('입력한 목표와 진행 상태를 모두 지우고 처음부터 시작할까요?\n복원 전 보관본과 손상 원본도 함께 지워져요.\n꺼진 앱 알림을 켜 두었다면 그것도 꺼져요.\n지우기 전에 백업해 두면 나중에 복원할 수 있어요.',{title:'처음부터 다시 시작',ok:'모두 지우기',danger:true}))return;
+  if(!await uiConfirm('입력한 목표와 진행 상태를 모두 지우고 처음부터 시작할까요?\n지워지는 기록: '+LifeLogic.describeRecords(state)+'\n복원 전 보관본과 손상 원본도 함께 지워져요.\n꺼진 앱 알림을 켜 두었다면 그것도 꺼져요.\n지우기 전에 백업해 두면 나중에 복원할 수 있어요.',{title:'처음부터 다시 시작',ok:'모두 지우기',danger:true}))return;
   // From here no other save may write the records back (a draft or a finished timer during the wait below would bring them back).
   lifeAIRestoring=true;
   // the reminder kept on the server (phone address, time, days) is removed first, otherwise it keeps sending after everything is erased
@@ -1559,7 +1585,8 @@ function historyBack(){ go(certReturnTo||'home'); }
 const pendingGoal={company:'',job:''};
 function selectCompany(name){
   const typed=(document.getElementById('companyInput')?.value||'').trim();
-  pendingGoal.company=name || typed || '관심 회사';
+  if(!name&&!typed){toast('회사명을 적거나 아래 회사 중에서 골라 주세요. 아직 정하지 못했다면 앞 화면에서 "아직 정하지 않았어요"를 골라 주세요.',6000);return;}
+  pendingGoal.company=name || typed;
   go('job');
 }
 function selectJob(name){
@@ -1623,9 +1650,9 @@ function goalPlanCards(){
   if(state.goalType==='policy'){
     return `
       <div class="stack">
-        <div class="card"><strong>1. 받을 수 있는 지원 찾기</strong><p class="meta">현재 입력 정보로 먼저 확인</p></div>
-        <div class="card"><strong>2. 부족한 조건만 질문</strong><p class="meta">소득·거주 등 필요한 정보만 추가 확인</p></div>
-        <div class="card"><strong>3. 신청 일정 관리</strong><p class="meta">마감 전 필요한 행동을 알려드림</p></div>
+        <div class="card"><strong>1. 내 조건 저장해 두기</strong><p class="meta">지금은 소득 구간만 저장할 수 있어요</p></div>
+        <div class="card"><strong>2. 받을 수 있는 지원 찾기 (준비 중)</strong><p class="meta">지원 대상 판정은 아직 만들고 있어요</p></div>
+        <div class="card"><strong>3. 신청 일정 알림 (준비 중)</strong><p class="meta">마감 알림은 아직 없어요. 일정에 직접 적어 두세요</p></div>
       </div>`;
   }
   return `
@@ -1641,7 +1668,7 @@ function currentAction(){
     return {title:'관심 회사와 공고를 관리해보세요', desc:'관심 회사와 공고를 저장하면 마감일과 준비 목록을 함께 챙겨 드려요.', cta:'공고 관리 열기'};
   }
   if(state.goalType==='cert') return {title:'다음 시험 일정을 먼저 확인해보세요', desc:'접수일과 시험일을 알면 준비 계획을 바로 만들 수 있어요.', cta:'자격증 기회 보기'};
-  if(state.goalType==='policy') return {title:'내가 받을 수 있는 지원부터 확인해보세요', desc:'현재 정보로 확인하고, 부족한 조건만 추가로 물어볼게요.', cta:'지원 조건 보기'};
+  if(state.goalType==='policy') return {title:'지원 조건을 저장해 두세요', desc:'지금은 소득 구간만 저장할 수 있어요. 지원 대상 판정은 준비 중이에요.', cta:'지원 조건 보기'};
   return {title:'이 목표를 조금 더 구체화해볼게요', desc:'목표를 작은 행동 5단계로 나눠 두었어요. 하나씩 체크해 보세요.', cta:'단계 보기'};
 }
 
@@ -1660,7 +1687,7 @@ function renderHome(){
     <div class="backup-nudge-slot">${backupNudgeHTML()}</div>
     ${journalHomeCardHTML()}
     <div class="soft-overview" aria-label="내 생활 요약">
-      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">📅</span><div class="soft-overview-copy"><strong>${nextEvent?esc(nextEvent.when):'다가오는 시험 확인'}</strong><span class="meta">${nextEvent?esc(nextEvent.name):'시험 일정은 Q-Net에서 확인할 수 있어요'}</span></div><button class="soft-overview-action" onclick="go('cert')" aria-label="시험 일정 보기">시험 보기</button></div>
+      <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">📅</span><div class="soft-overview-copy"><strong>${nextEvent?esc(nextEvent.when):'다가오는 시험 확인'}</strong><span class="meta">${nextEvent?esc(nextEvent.name):'시험 일정은 Q-Net에서 확인할 수 있어요'}</span></div><button class="soft-overview-action" onclick="go('cert')" aria-label="시험 보기 (시험 일정)">시험 보기</button></div>
       <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">🎯</span><div class="soft-overview-copy"><strong>목표 진행 ${progress}%</strong><span class="meta">${state.goalType==='job'&&!taskTotal?'공고를 저장해 보세요':`${completed} / ${taskTotal}단계 완료`}</span></div><button class="soft-overview-action" onclick="go('goals')" aria-label="내 목표 보기">목표 보기</button></div>
       <div class="soft-overview-row"><span class="soft-overview-icon" aria-hidden="true">💼</span><div class="soft-overview-copy"><strong>저장한 공고 ${jobs.length}건</strong><span class="meta">관심 회사 ${(Array.isArray(state.watchCompanies)?state.watchCompanies:[]).length}곳 · 관심 자격증 ${favorites.length}개</span>${homeNextDeadlinesHTML(jobs)}</div><button class="soft-overview-action" onclick="go('jobHub')" aria-label="채용공고 관리 보기">공고 관리</button></div>
     </div>
@@ -1857,7 +1884,7 @@ function renderTasks(){
   if(taskEditing){
     box.innerHTML=`<p class="meta">이름을 고치거나 지우고, 내 할 일을 더할 수 있어요. (최대 ${LifeLogic.MAX_TASKS}개)</p>
       ${names.map((t,i)=>`<div class="task-edit-row"><input value="${esc(t)}" maxlength="100" aria-label="할 일 ${i+1} 이름" data-i="${i}" onchange="taskRename(Number(this.dataset.i),this.value)"><button class="btn ghost" aria-label="${esc(t)} 삭제" data-i="${i}" onclick="taskRemove(Number(this.dataset.i))">삭제</button></div>`).join('')}
-      <div class="task-edit-row"><input id="newTaskName" maxlength="100" placeholder="새 할 일 (예: 필기 1회독)" enterkeyhint="done" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();taskAdd()}"><button class="btn secondary" onclick="taskAdd()">추가</button></div>
+      <div class="task-edit-row"><input id="newTaskName" maxlength="100" aria-label="새 할 일 이름" placeholder="새 할 일 (예: 필기 1회독)" enterkeyhint="done" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();taskAdd()}"><button class="btn secondary" onclick="taskAdd()">추가</button></div>
       <div class="stack"><button class="btn primary" onclick="taskEditDone()">완료</button><button class="btn ghost" onclick="taskReset()">기본 할 일로 되돌리기</button></div>`;
     return;
   }
@@ -1914,7 +1941,18 @@ let swRegistration=null;
 function checkForAppUpdate(){
   try{const pending=swRegistration&&swRegistration.update&&swRegistration.update();if(pending&&pending.catch)pending.catch(()=>{});}catch(e){}
 }
-function showUpdateBanner(){const banner=document.getElementById('updateBanner');if(banner)banner.hidden=false;}
+let updateBannerDismissed=false;
+function showUpdateBanner(){
+  if(updateBannerDismissed)return;
+  const banner=document.getElementById('updateBanner'),close=document.getElementById('updateBannerClose');
+  if(banner)banner.hidden=false;
+  if(close)close.hidden=false;
+}
+/* "Later": the bar stays hidden until the app is opened again (it may cover the bottom of a form that is being filled). */
+function dismissUpdateBanner(){
+  updateBannerDismissed=true;
+  for(const id of ['updateBanner','updateBannerClose']){const el=document.getElementById(id);if(el)el.hidden=true;}
+}
 function watchAppUpdates(container){
   if(!container||typeof container.addEventListener!=='function')return;
   const hadController=Boolean(container.controller); // the very first install also changes the controller; that is not an update
@@ -2091,7 +2129,13 @@ async function plannerSave(){
     if(index>=0)entries[index]=item;else entries.push(item);
   }
   if(!persistOrRollback('plannerEntries',snapshot))return;
-  plannerEditing='';plannerEditingDate='';plannerFormOpen=false;plannerSelected=date;renderCalendar();plannerReveal('plannerDayList');toast(repeatIgnored?'일정을 저장했어요. 이번 일정만 바꾸면 반복은 적용되지 않아요.':'일정을 저장했어요.'+(resetNote?' '+resetNote:''));
+  // a weekday repeat that starts on a weekend first shows on Monday: open that day and say so instead of an empty day
+  let shownDate=date,weekendNote='';
+  if(repeat==='weekdays'&&!repeatIgnored){
+    const w=weekdayOf(date);
+    if(w===0||w===6){shownDate=plannerDateOffset(date,w===6?2:1);weekendNote=' 평일 일정이라 '+plannerDateText(shownDate)+'부터 보여요.';}
+  }
+  plannerEditing='';plannerEditingDate='';plannerFormOpen=false;plannerSelected=shownDate;renderCalendar();plannerReveal('plannerDayList');toast(weekendNote?'일정을 저장했어요.'+weekendNote:repeatIgnored?'일정을 저장했어요. 이번 일정만 바꾸면 반복은 적용되지 않아요.':'일정을 저장했어요.'+(resetNote?' '+resetNote:''));
 }
 async function plannerRemove(id,date){
   const item=plannerEntries().find(x=>x.id===id);
@@ -2609,7 +2653,7 @@ function progressInsightsHTML(){
         <button type="button" class="btn ${monthly?'primary':'secondary'}" aria-pressed="${monthly}" onclick="insightsSetPeriod('month')">월간</button>
       </div>
     </div>
-    <p class="meta insights-period">${start.slice(5)} ~ ${end.slice(5)}</p>
+    <p class="meta insights-period">${plannerShortDate(start)} ~ ${plannerShortDate(end)}</p>
     <div class="planner-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       <div><strong>${minutes}분</strong><p class="meta">집중 시간</p></div>
       <div><strong>${activeDays}일</strong><p class="meta">활동한 날</p></div>
@@ -2800,7 +2844,7 @@ function habitPanelHTML(){
   const completed=counted.filter(h=>habitCheckedOn(h,today)).length;
   return `<div class="card"><h3>🌱 오늘의 습관</h3>
     <p class="meta">오늘 ${completed}/${counted.length}개 실천했어요. 내 속도대로 이어가요.</p>
-    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" onclick="habitToggleYesterday(this.dataset.id)">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p></div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
+    ${habits.map(h=>`<div class="planner-item habit-row"><div><label class="check"><input type="checkbox" ${Array.isArray(h.checks)&&h.checks.includes(today)?'checked':''} data-id="${esc(h.id)}" onchange="habitToggle(this.dataset.id,koreaToday())"><span><strong>${esc(h.name)}</strong></span></label><p class="meta">연속 달성 ${habitStreak(h)}일${LifeLogic.isHabitRestDay(h,today)?' · 오늘은 쉬는 날이에요':''} · <button type="button" class="btn ghost habit-yesterday" data-id="${esc(h.id)}" aria-label="${esc(h.name)} 어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}" onclick="habitToggleYesterday(this.dataset.id)">어제 ${Array.isArray(h.checks)&&h.checks.includes(yesterday)?'체크 취소':'체크'}</button></p></div><div><button class="btn ghost habit-rest" aria-pressed="${LifeLogic.isHabitRestDay(h,today)}" aria-label="${esc(h.name)} ${LifeLogic.isHabitRestDay(h,today)?'쉬는 날 취소':'오늘 쉬기'}" data-id="${esc(h.id)}" onclick="habitRestToggle(this.dataset.id)">${LifeLogic.isHabitRestDay(h,today)?'쉬기 취소':'오늘 쉬기'}</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 이름 수정" data-id="${esc(h.id)}" onclick="habitRename(this.dataset.id)">이름 수정</button><button class="btn ghost habit-remove" aria-label="${esc(h.name)} 습관 삭제" data-id="${esc(h.id)}" onclick="habitRemove(this.dataset.id)">삭제</button></div></div>`).join('')||'<p class="meta">매일 반복하고 싶은 습관을 추가해 보세요.</p>'}
     <details class="habit-add" ${habitAddOpen?'open':''} ontoggle="habitAddOpen=this.open"><summary>＋ 습관 추가</summary><div class="planner-form"><label class="wide">새 습관<input id="habitName" maxlength="60" placeholder="예: 자격증 공부 30분" enterkeyhint="done" onkeydown="if(event.key==='Enter'&&!event.isComposing){event.preventDefault();habitAdd()}"></label><button class="btn secondary wide" onclick="habitAdd()">추가하기</button></div></details>
   </div>`;
 }
@@ -3014,7 +3058,7 @@ function renderCalendarNow(){
     dates=Array.from({length:weeks*7},(_,i)=>plannerDateOffset(start,i));
   }
   const existing=plannerEntries().find(e=>e.id===plannerEditing);
-  const dateLabel=plannerView==='month'?plannerSelected.slice(0,7):plannerView==='day'?plannerSelected.slice(5)+' ('+WEEKDAYS_SHORT[weekdayOf(plannerSelected)]+')':plannerSelected;
+  const dateLabel=plannerView==='month'?plannerSelected.slice(0,7):plannerView==='day'?plannerShortDate(plannerSelected)+' ('+WEEKDAYS_SHORT[weekdayOf(plannerSelected)]+')':plannerSelected;
   const byDate=LifeLogic.occurrencesByDate(plannerEntries(),[...dates,plannerSelected]); // every entry is looked at once, not once per day cell
   const ext=plannerExternalContext();
   const dayList=plannerForDate(plannerSelected,byDate.get(plannerSelected),ext);
@@ -3116,7 +3160,9 @@ function journalMessage(){return journalSettings().message||JOURNAL_DEFAULT_MESS
 function journalDateMap(){return new Map(journalEntries().map(e=>[e.date,e]));}
 function journalEntry(date){return LifeLogic.journalEntryOn(journalEntries(),date);}
 function journalEmoji(entry){const m=entry&&LifeLogic.journalMood(entry.mood);return m?m.emoji:'📝';}
-function journalDayName(date){return date.slice(5).replace('-','월 ')+'일 ('+WEEKDAYS_SHORT[weekdayOf(date)]+')';}
+/* "12월 6일": month and day without leading zeros, the same look on every screen. */
+function plannerShortDate(date){const m=String(date).match(/^\d{4}-(\d{2})-(\d{2})$/);return m?Number(m[1])+'월 '+Number(m[2])+'일':String(date);}
+function journalDayName(date){return plannerShortDate(date)+' ('+WEEKDAYS_SHORT[weekdayOf(date)]+')';}
 function journalFirstLine(text,max){const line=String(text||'').split('\n').find(x=>x.trim())||'';return line.length>max?line.slice(0,max)+'…':line;}
 
 /* Opens the journal screen on a day (a past day or today; nothing given = today, or the day of an unsaved draft). */
@@ -3231,7 +3277,7 @@ async function journalDelete(){
   const entry=journalEntry(journalDate);
   if(!entry)return;
   const keptCopies=restoreKeepsAvailable().some(k=>Array.isArray(k.state.journal)&&k.state.journal.some(e=>e&&e.date===journalDate));
-  if(!await uiConfirm('이 날의 기록을 지울까요?\n지우면 다시 되찾을 수 없어요.'+(keptCopies?'\n\n※ 복원 전 보관본에는 이 날의 기록이 남아 있어요. 완전히 없애려면 "내 정보" 화면에서 복원 전 보관본도 지워 주세요.':''),{title:'기록 삭제',ok:'삭제',danger:true}))return;
+  if(!await uiConfirm('이 날의 기록을 지울까요?\n지우면 다시 되찾을 수 없어요.'+(keptCopies?'\n\n※ 복원 전 보관본에는 이 날의 기록이 남아 있어요. 완전히 없애려면 "MY" 화면에서 복원 전 보관본도 지워 주세요.':''),{title:'기록 삭제',ok:'삭제',danger:true}))return;
   const snapshot=JSON.stringify(journalEntries());
   state.journal=journalEntries().filter(e=>e.date!==journalDate);
   if(state.journalDraft&&state.journalDraft.date===journalDate)delete state.journalDraft;
@@ -3278,8 +3324,8 @@ function renderJournal(){
       <p class="meta">한 줄만 적어도 충분해요. 기록은 이 폰에만 저장되고 다른 곳으로 보내지지 않아요.</p>
       <div class="journal-streak" aria-live="polite">${streak?`🔥 ${streak}일 연속 기록 중이에요`:'오늘부터 한 줄씩 시작해 봐요'}</div>
       <label>날짜<input type="date" id="journalDateInput" value="${esc(journalDate)}" max="${today}" onchange="journalSetDate(this.value)"></label>
-      <div class="journal-mood" role="group" aria-label="오늘의 기분">${journalMoodButtonsHTML()}</div>
-      <label class="wide">오늘의 기록<textarea id="journalText" class="journal-text" rows="6" maxlength="${LifeLogic.JOURNAL_TEXT_MAX}" placeholder="예: 면접 준비를 조금 했다. 피곤하지만 뿌듯하다." oninput="journalOnInput()">${esc(values.text)}</textarea></label>
+      <div class="journal-mood" role="group" aria-label="${isToday?'오늘의 기분':'이 날의 기분'}">${journalMoodButtonsHTML()}</div>
+      <label class="wide">${isToday?'오늘의 기록':'이 날의 기록'}<textarea id="journalText" class="journal-text" rows="6" maxlength="${LifeLogic.JOURNAL_TEXT_MAX}" placeholder="예: 면접 준비를 조금 했다. 피곤하지만 뿌듯하다." oninput="journalOnInput()">${esc(values.text)}</textarea></label>
       <p class="meta journal-count"><span id="journalCount">${values.text.length} / ${LifeLogic.JOURNAL_TEXT_MAX}</span></p>
       <p class="meta" id="journalNote" aria-live="polite">${values.draft?'저장하지 않은 임시 글을 불러왔어요.':''}</p>
       <div class="journal-actions"><button class="btn primary" onclick="journalSave()">${entry?'기록 고치기':'기록 저장'}</button>${entry?'<button class="btn ghost" onclick="journalDelete()">삭제</button>':''}</div>
@@ -3384,9 +3430,16 @@ function journalKeyBytes(text){
   const raw=atob(padded.replace(/-/g,'+').replace(/_/g,'/'));
   return Uint8Array.from(raw,c=>c.charCodeAt(0));
 }
+/* What the server said the last time it refused ({status,message}), so the screen can tell the real reason. */
+let journalPushLastError=null;
 async function journalPushSend(body){
+  journalPushLastError=null;
   const res=await fetch(JOURNAL_PUSH_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-  return res&&res.ok;
+  if(res&&res.ok)return true;
+  let message='';
+  try{const data=await res.json();message=typeof data.message==='string'?data.message:'';}catch(e){}
+  journalPushLastError={status:res?res.status:0,message};
+  return false;
 }
 /* Tells the server this phone's current reminder settings. Returns true when the server has them. */
 /* The service worker may never become ready (registration blocked), so waiting for it has a time limit. */
@@ -3444,14 +3497,15 @@ async function journalPushEnable(){
     if(!await journalPushSync()){
       journalSetSettings({push:false});
       if(created){try{await created.unsubscribe();}catch(e){}}
-      toast('알림 서버에 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',6000);
+      const why=journalPushLastError;
+      toast(why&&why.status===429?'지금은 알림 신청이 가득 차서 켤 수 없어요. 앱이 열려 있을 때의 알림은 계속 와요.':'알림 서버에 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',6000);
       return;
     }
     toast('앱이 꺼져 있어도 정한 시간에 알려 드릴게요.',6000);
   }catch(e){
     if(created){try{await created.unsubscribe();}catch(x){}}
     state.journalSettings={...journalSettings(),push:false};persistState();
-    toast('꺼진 앱 알림을 켜지 못했어요.',6000);
+    toast(isNetworkError(e)?'인터넷 연결을 확인하고 다시 켜 주세요.':'꺼진 앱 알림을 켜지 못했어요. 이 기기에서는 켤 수 없을 수도 있어요.',6000);
   }finally{journalPushBusy=false;if(currentScreen==='journal')renderJournal();}
 }
 async function journalPushDisable(){
@@ -3513,7 +3567,7 @@ function renderMy(){
     <div class="install-slot">${installCardHTML()}</div>
     <h3 class="section-title">내 데이터 백업·복원</h3>
     <div class="backup-nudge-slot">${backupNudgeHTML()}</div>
-    <div class="card">${storageWarningHTML()}<p class="meta" id="lastBackupInfo">${lastBackupInfoHTML()}</p><p class="meta">목표·관심 공고·자격증·일정·집중 기록·<strong>하루 기록(일기)</strong> 등 현재 브라우저에 저장된 데이터를 JSON 파일로 보관할 수 있어요. 파일에는 개인정보와 일기가 <strong>암호 없이 그대로</strong> 들어 있으니, 믿을 수 있는 곳에만 보내고 안전하게 보관하세요. 복원하면 현재 기록이 교체되므로, 복원 전에도 먼저 백업해 주세요.</p><p class="meta">📱↔💻 기기를 바꿔 쓰려면: 한쪽에서 <strong>다른 기기로 보내기</strong>를 눌러 카카오톡 등으로 보내고, 다른 기기에서 그 파일을 <strong>백업 파일 복원하기</strong>로 열어요. 이 앱의 기록은 각 기기에 따로 저장돼요.</p><div class="stack"><button class="btn secondary" onclick="exportLifeAIBackup()">⬇ 내 데이터 백업하기</button><button class="btn secondary" onclick="shareLifeAIBackup()">📤 다른 기기로 보내기</button><button class="btn ghost" onclick="exportDeadlineCalendar()">📅 마감일 캘린더로 내보내기</button><button class="btn ghost" onclick="openLifeAIBackup()">⬆ 백업 파일 복원하기</button><input id="lifeAIBackupFile" type="file" accept=".json,application/json" style="display:none" onchange="importLifeAIBackup(this)" />${damagedArchives().length?'<button class="btn ghost" onclick="downloadDamagedState()">⬇ 손상된 원본 내려받기</button>':''}</div></div>
+    <div class="card">${storageWarningHTML()}<p class="meta" id="lastBackupInfo">${lastBackupInfoHTML()}</p><p class="meta">목표·관심 공고·자격증·일정·집중 기록·<strong>하루 기록(일기)</strong> 등 현재 브라우저에 저장된 데이터를 JSON 파일로 보관할 수 있어요. 파일에는 개인정보와 일기가 <strong>암호 없이 그대로</strong> 들어 있으니, 믿을 수 있는 곳에만 보내고 안전하게 보관하세요. 복원하면 현재 기록이 교체되므로, 복원 전에도 먼저 백업해 주세요.</p><p class="meta">📱↔💻 기기를 바꿔 쓰려면(새 폰에서는 첫 화면의 '백업 파일이 있어요'로도 불러올 수 있어요): 한쪽에서 <strong>다른 기기로 보내기</strong>를 눌러 카카오톡 등으로 보내고, 다른 기기에서 그 파일을 <strong>백업 파일 복원하기</strong>로 열어요. 이 앱의 기록은 각 기기에 따로 저장돼요.</p><div class="stack"><button class="btn secondary" onclick="exportLifeAIBackup()">⬇ 내 데이터 백업하기</button><button class="btn secondary" onclick="shareLifeAIBackup()">📤 다른 기기로 보내기</button><button class="btn ghost" onclick="exportDeadlineCalendar()">📅 마감일 캘린더로 내보내기</button><button class="btn ghost" onclick="openLifeAIBackup()">⬆ 백업 파일 복원하기</button>${damagedArchives().length?'<button class="btn ghost" onclick="downloadDamagedState()">⬇ 손상된 원본 내려받기</button><button class="btn ghost" onclick="deleteDamagedArchives()">🗑 손상된 원본 지우기 ('+Math.ceil(damagedArchives().reduce((n,x)=>n+x.raw.length,0)/1024)+'KB)</button>':''}</div></div>
     ${restoreKeepsHTML()}
     <h3 class="section-title">목표 관리</h3>
     <div class="stack">
@@ -4141,7 +4195,7 @@ async function fetchJson(url,signal){
     if(r.status===404){const nf=new Error('서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.');nf.serverStatus=404;nf.noRetry=true;throw nf;}
     throw new Error('서버 응답을 읽지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
-  if(!r.ok){const err=new Error(r.status===404&&!data.message?'서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.':(data.message||'정보를 불러오지 못했어요.'));err.serverStatus=r.status;if(r.status===404&&!data.message)err.noRetry=true;if(data.needsPick)err.needsPick=true;throw err;}
+  if(!r.ok){const err=new Error(r.status===404&&!data.message?'서버에서 이 기능을 찾지 못했어요. 앱을 새로 고친 뒤에도 같으면 잠시 뒤에 다시 열어 주세요.':(data.message||'정보를 불러오지 못했어요.'));err.serverStatus=r.status;if((r.status===404&&!data.message)||r.status===503)err.noRetry=true; /* trying again cannot help: not found, or the server is not set up */if(data.needsPick)err.needsPick=true;throw err;}
   return data;
 }
 let certSearchTimer, certSearchController, certScheduleController;
