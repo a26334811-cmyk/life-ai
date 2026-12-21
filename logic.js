@@ -37,7 +37,7 @@
 
   /* Written by scripts/sync-nested.js (a fingerprint of this file). index.html expects the same value, so a page that is paired
      with an older saved copy of this file notices it even when every function name is still there. */
-  const LOGIC_VERSION = 'afa2e9bd2946';
+  const LOGIC_VERSION = 'df5fa609aaa2';
   // made once: building an Intl formatter is slow and "today" is asked for dozens of times per screen
   const KOREA_DATE_FORMAT = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' });
   function koreaDate(ms) {
@@ -132,7 +132,9 @@
       if (!item || typeof item !== 'object' || !validDate(item.date)) continue;
       if (!isRepeating(item)) {
         // a one-time item sits on one day: look that day up directly instead of testing every cell
-        if (!(item.until && item.date > item.until) && result.has(item.date)) result.get(item.date).push(item);
+        // (a skipDates list left on it by older data hides it here too, as occurs() does)
+        const skipped = Array.isArray(item.skipDates) && item.skipDates.includes(item.date);
+        if (!skipped && !(item.until && item.date > item.until) && result.has(item.date)) result.get(item.date).push(item);
         continue;
       }
       const skip = Array.isArray(item.skipDates) && item.skipDates.length ? new Set(item.skipDates) : null;

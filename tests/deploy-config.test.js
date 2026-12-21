@@ -32,3 +32,13 @@ test('blocking rules do not hide the app, its icons or the server functions',()=
     }
   }
 });
+
+test('netlify.toml also hides Claude Code files (CLAUDE.md and the .claude folder with its hook)',()=>{
+  const hidden=new Map(redirects().map(r=>[r.from,r]));
+  for(const from of ['/CLAUDE.md','/.claude/*']){
+    const rule=hidden.get(from);
+    assert.ok(rule,from+' is blocked');
+    assert.equal(rule.status,404,from);
+    assert.equal(rule.force,true,from);
+  }
+});
