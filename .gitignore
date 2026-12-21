@@ -13,3 +13,6 @@ life-ai-backup-*.json
 life-ai-damaged-*.json
 life-ai-unreadable-*.txt
 life-ai-deadlines-*.ics
+
+# Claude Code: 내 컴퓨터에만 두는 개인 설정 (공용 설정 .claude/settings.json 은 올려요)
+.claude/settings.local.json
